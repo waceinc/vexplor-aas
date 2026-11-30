@@ -126,8 +126,9 @@ export interface AuthResult {
   /**
    * How it passed — used by the audit record to distinguish "human" from "machine".
    * `open` is a server that does not use authentication at all (installed edition, development).
+   * `connect` is an app's vexplor.connect/1 token (connect/routes-connect.ts) — read-only, limited to its scopes.
    */
-  via?: 'session' | 'apikey' | 'open';
+  via?: 'session' | 'apikey' | 'open' | 'connect';
   /** Response to return when blocked */
   response?: ApiResponse;
 }

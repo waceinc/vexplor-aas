@@ -2,7 +2,8 @@
  * Integrations — the window where MES / ERP / CMMS connections are set up (design §9).
  *
  * Who sees what:
- *  - admins: everything — status, subscriptions and deliveries, exports, readiness, rules, external numbers, OPC UA certificates
+ *  - admins: everything — status, subscriptions and deliveries, exports, readiness, rules, external numbers, OPC UA certificates,
+ *    external app connections (vexplor.connect/1 — the approval link an app opens lands on that tab)
  *  - editors: the feed address, exports, readiness, per-file rules and external numbers (server rules read-only)
  *  - viewers and read-only keys: the feed address, exports and readiness
  *
@@ -10,10 +11,12 @@
  *    rest of this screen's tests (and keyboard users pressing Enter) do not send; a button switches on click.
  */
 import { useState } from 'react';
+import { linkFromAddress } from '../../api/connect.js';
 import type { AuthState, PackageDescription } from '../../api.js';
 import { feedUrl } from '../../api/integration.js';
 import { tr } from '../../i18n.js';
 import { integrationAccess } from './common.js';
+import { AppsTab } from './AppsTab.js';
 import { ExportsTab } from './ExportsTab.js';
 import { ExternalRefsTab } from './ExternalRefsTab.js';
 import { OpcuaCertsTab } from './OpcuaCertsTab.js';
@@ -22,7 +25,7 @@ import { RulesTab } from './RulesTab.js';
 import { StatusTab } from './StatusTab.js';
 import { SubscriptionsTab } from './SubscriptionsTab.js';
 
-export type IntegrationTab = 'status' | 'subscriptions' | 'exports' | 'readiness' | 'rules' | 'refs' | 'opcua';
+export type IntegrationTab = 'status' | 'subscriptions' | 'exports' | 'readiness' | 'rules' | 'refs' | 'opcua' | 'apps';
 
 interface Props {
   auth: AuthState | undefined;
@@ -30,6 +33,8 @@ interface Props {
   onClose: () => void;
   /** Origin used in copyable addresses — the page's own origin unless a test passes one */
   origin?: string;
+  /** The page address's query (`?tab=apps&code=…`) — the page's own unless a test passes one */
+  search?: string;
 }
 
 function tabLabel(tab: IntegrationTab): string {
@@ -39,24 +44,31 @@ function tabLabel(tab: IntegrationTab): string {
   if (tab === 'readiness') return tr('준비 점검');
   if (tab === 'rules') return tr('판정 규칙');
   if (tab === 'refs') return tr('외부 번호');
+  if (tab === 'apps') return tr('외부 앱 연결');
   return tr('OPC UA 인증서');
 }
 
 export function visibleTabs(auth: AuthState | undefined): IntegrationTab[] {
   const access = integrationAccess(auth);
-  if (access.admin) return ['status', 'subscriptions', 'exports', 'readiness', 'rules', 'refs', 'opcua'];
+  if (access.admin) return ['status', 'subscriptions', 'exports', 'readiness', 'rules', 'refs', 'opcua', 'apps'];
   if (access.edit) return ['status', 'exports', 'readiness', 'rules', 'refs'];
   return ['status', 'exports', 'readiness'];
 }
 
-export function Integrations({ auth, packages, onClose, origin = globalThis.location?.origin ?? '' }: Props): React.JSX.Element {
+export function Integrations({ auth, packages, onClose, origin = globalThis.location?.origin ?? '', search = globalThis.location?.search ?? '' }: Props): React.JSX.Element {
   const access = integrationAccess(auth);
   const tabs = visibleTabs(auth);
-  const [tab, setTab] = useState<IntegrationTab>(tabs[0] ?? 'status');
+  // An app's approval link opens this window on its tab (`/integrations?tab=apps&code=…`) — only a tab this person sees
+  const link = linkFromAddress(search);
+  const linked = tabs.find((item) => item === link.tab);
+  const [tab, setTab] = useState<IntegrationTab>(linked ?? tabs[0] ?? 'status');
 
   return (
     <div className="settings integrations">
       <h2>{tr('연동 (MES · ERP · CMMS)')}</h2>
+      {!access.admin && link.tab === 'apps' && (
+        <p className="note warning">{tr('외부 앱 연결은 관리자 계정으로 로그인해야 승인할 수 있습니다.')}</p>
+      )}
       {!access.admin && (
         <p className="hint">
           {auth?.user
@@ -88,6 +100,7 @@ export function Integrations({ auth, packages, onClose, origin = globalThis.loca
         {tab === 'rules' && <RulesTab admin={access.admin} edit={access.edit} packages={packages} />}
         {tab === 'refs' && <ExternalRefsTab edit={access.edit} packages={packages} />}
         {tab === 'opcua' && <OpcuaCertsTab />}
+        {tab === 'apps' && <AppsTab {...(link.code ? { code: link.code } : {})} />}
       </div>
       <div className="row-buttons actions">
         <button type="button" onClick={onClose}>

@@ -86,7 +86,7 @@ const tab = (name: string): void => {
 
 describe('Integrations — who sees what', () => {
   it('admins get every tab, editors the per-file ones, viewers and demo only feed, exports and readiness', () => {
-    expect(visibleTabs(user('admin'))).toEqual(['status', 'subscriptions', 'exports', 'readiness', 'rules', 'refs', 'opcua']);
+    expect(visibleTabs(user('admin'))).toEqual(['status', 'subscriptions', 'exports', 'readiness', 'rules', 'refs', 'opcua', 'apps']);
     expect(visibleTabs(user('editor'))).toEqual(['status', 'exports', 'readiness', 'rules', 'refs']);
     expect(visibleTabs(user('viewer'))).toEqual(['status', 'exports', 'readiness']);
     // An admin on a read-only key is not an admin session
@@ -104,7 +104,7 @@ describe('Integrations — who sees what', () => {
       }),
     ]);
     show(user('admin'));
-    expect(screen.getAllByRole('tab')).toHaveLength(7);
+    expect(screen.getAllByRole('tab')).toHaveLength(8);
     await screen.findByText('9f2c4e1a7b3d');
     expect(screen.getByText('INTEGRATIONS=on')).toBeTruthy();
     expect((screen.getByLabelText('읽어 가는 주소') as HTMLInputElement).value).toBe('http://aas.local/integrations/events?after=0');

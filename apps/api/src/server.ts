@@ -508,6 +508,8 @@ export function createHttpServer(options: ServerOptions = {}): Server {
     ...(process.env['EDGE'] === 'off'
       ? {}
       : { edge: { ...(collectIntervalMs ? { intervalMs: collectIntervalMs } : {}), mode: process.env['EDGE'] === 'on' ? ('on' as const) : ('switchable' as const) } }),
+    // One-click app connection (vexplor.connect/1, connect/) — on unless CONNECT=off; createApi keeps it off in demo mode
+    ...(process.env['CONNECT'] === 'off' ? { connect: { enabled: false } } : {}),
     routes: [
       {
         /** What is being exposed externally — where the UI and operators check */

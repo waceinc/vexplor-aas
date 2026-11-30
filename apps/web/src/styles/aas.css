@@ -1833,6 +1833,11 @@ p.pick-title, .welcome-files-title { border-left: 0; padding-left: 0; color: var
 .integrations .integration-table th { color: var(--muted-foreground); font-weight: 500; }
 .integrations .integration-table td.wrap { word-break: break-all; max-width: 280px; }
 .integrations .integration-table tr.dead td { background: var(--failbg); }
+/* External app connections — the row the approval link names is marked; scopes stack as checkboxes */
+.integrations .integration-table tr.highlight td { background: var(--aas-accent-soft); }
+.integrations .integration-table tr.highlight td:first-child { color: var(--cb); font-weight: 600; }
+.integrations .connect-scopes { display: flex; flex-direction: column; gap: calc(var(--spacing) * 1); }
+.integrations .connect-scopes .mono { color: var(--muted-foreground); }
 .integrations .integration-table input:not([type='checkbox']), .integrations .integration-table select { min-width: 96px; width: 100%; }
 .integrations .hint.warn { color: var(--warn); }
 .integrations .row-buttons.wrap { flex-wrap: wrap; align-items: center; }

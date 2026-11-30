@@ -24,7 +24,7 @@ import {
 import { AasxLimitError, AasxReadError } from '@aas/aasx';
 import { ValueNotSupportedError } from './elements.js';
 import { ApiError, errorResponse, ServiceBusyError, json, type ApiRequest, type ApiResponse } from './http.js';
-import { authorize, fullTokenGiven, isAlwaysOpen, isOpen, OPEN_ACCESS, type AuthResult, type Principal } from './auth.js';
+import { authorize, fullTokenGiven, isAlwaysOpen, isOpen, OPEN_ACCESS, tokenOf, type AuthResult, type Principal } from './auth.js';
 import { buildAuthRoutes, principalOf } from './routes/auth.js';
 import { LoginThrottle, SessionStore } from './session.js';
 import { crossSiteWrite, isHttps } from './security.js';
@@ -35,6 +35,9 @@ import { createEdgeHandler, edgeErrorFrom } from './edge/routes-edge.js';
 import { edgeAdminRoutes } from './edge/routes-edge-admin.js';
 import { EdgeRegistry } from './edge/state.js';
 import { EdgeTraffic } from './edge/traffic.js';
+import { connectAdminRoutes } from './connect/routes-connect-admin.js';
+import { authorizeConnect, createConnectHandler, isConnectPublicPath, isConnectToken } from './connect/routes-connect.js';
+import { ConnectRegistry, type GrantRecord } from './connect/state.js';
 import { serverStatusRoutes } from './routes/server-status.js';
 import { hasIntegrationStore } from './integration/exports/store.js';
 
@@ -114,6 +117,10 @@ export function buildRoutes(store: AasStore, options: ApiOptions = {}): Route[] 
           mode: options.edge?.mode ?? 'on',
         })
       : []),
+    // App connections (vexplor.connect/1) — approval for admins; the public endpoints are answered in createApi
+    ...(options.connectRegistry
+      ? connectAdminRoutes({ registry: options.connectRegistry, partitioned: options.privateWorkspaces === true || options.demo !== undefined })
+      : []),
     // The server's own state for admins (2.8.0) — store, disk, collector traffic, version
     ...serverStatusRoutes({
       store,
@@ -187,6 +194,16 @@ export function createApi(base: AasStore, options: ApiOptions = {}): (request: A
         ...(options.edge?.pollSeconds ? { pollSeconds: options.edge.pollSeconds } : {}),
       })
     : undefined;
+  // App connections (connect/): on unless switched off, never in demo mode, and only on a store that keeps runtime state
+  const connectRegistry =
+    options.connect?.enabled !== false && !options.demo && hasIntegrationStore(base) ? new ConnectRegistry(base, options.connect?.now) : undefined;
+  const connect = connectRegistry
+    ? createConnectHandler({
+        registry: connectRegistry,
+        ...(options.publicBaseUrl ? { publicBaseUrl: options.publicBaseUrl } : {}),
+        ...(options.connect?.now ? { now: options.connect.now } : {}),
+      })
+    : undefined;
   // Audit events go to the unscoped store — a workspace may not write the server log itself (integration/deps.ts)
   const edgeTraffic = edge ? new EdgeTraffic() : undefined;
   const routes = compile(
@@ -197,6 +214,7 @@ export function createApi(base: AasStore, options: ApiOptions = {}): (request: A
       integrationAuditStore: base,
       ...(edgeRegistry ? { edgeRegistry } : {}),
       ...(edgeTraffic ? { edgeTraffic } : {}),
+      ...(connectRegistry ? { connectRegistry } : {}),
       server: { storeKind: options.server?.storeKind ?? (base instanceof PostgresStore ? 'postgres' : base instanceof FolderStore ? 'folder' : 'memory'), ...options.server },
     }),
   );
@@ -250,6 +268,15 @@ export function createApi(base: AasStore, options: ApiOptions = {}): (request: A
       if (request.method === 'POST' && request.path === '/edge/v1/batches') edgeTraffic?.record(answer.status, answer.body);
       return answer;
     }
+    // Important: an app asking to connect has no session and no key yet — getting a token is the point
+    //    (connect/routes-connect.ts). Only these three paths; everything else goes through the checks below
+    if (connect && isConnectPublicPath(request.path)) {
+      try {
+        return await connect(request);
+      } catch (error) {
+        return toErrorResponse(error);
+      }
+    }
     // Important: logged-in people first, machine API keys after (the order design in auth.ts).
     //    With no session, undefined is passed, and then tokens are checked as before.
     // Important: the admin's server status must answer while the store does not (2.8.1) — it waits a bounded time
@@ -262,8 +289,19 @@ export function createApi(base: AasStore, options: ApiOptions = {}): (request: A
       const blocked = crossSiteWrite(request, options.corsOrigins ?? []);
       if (blocked) return blocked;
     }
+    // Important: a connect token (`vct_…`) is checked here, never as an API key — read-only and only its scopes, even on
+    //    a server that is otherwise open. A logged-in person still comes first
+    const bearer = principal || !connectRegistry ? undefined : tokenOf(request);
+    let grant: GrantRecord | undefined;
+    if (isConnectToken(bearer)) {
+      const decided = await authorizeConnect(connectRegistry!, request, bearer, privateWorkspaces);
+      if ('response' in decided) return decided.response;
+      grant = decided.grant;
+    }
     // Block **before** matching the path. Reduces probing tokens against nonexistent paths
-    const allowed = authorize(auth, request, principal, principal ? true : await accountsNow(status ? sessionWaitMs : undefined));
+    const allowed: AuthResult = grant
+      ? { ok: true, level: 'read-only', via: 'connect' }
+      : authorize(auth, request, principal, principal ? true : await accountsNow(status ? sessionWaitMs : undefined));
     if (!allowed.ok) return allowed.response!;
     // Important: separating workspaces needs a way to tell people apart. With no accounts and no keys everyone is
     //    "anonymous" and would silently share one workspace while believing it private (red-team L10, 2026-10-16).
@@ -292,7 +330,12 @@ export function createApi(base: AasStore, options: ApiOptions = {}): (request: A
     // threading it through thirty call sites means missing just one leaves that change unrecorded (actor.ts)
     const actor = actorOf(principal, allowed);
     // "Through whose eyes the store is viewed" is also set only once, here. Servers that don't partition don't set it
-    const workspace = privateWorkspaces ? workspaceOf(principal, allowed, options.demo) : undefined;
+    const workspace = privateWorkspaces
+      ? grant
+        ? // Never null here — authorizeConnect refuses a grant without a workspace on a partitioning server
+          { key: grant.workspace!, seesAll: false }
+        : workspaceOf(principal, allowed, options.demo)
+      : undefined;
     // "Why it changed" (edit, undo, fix, import …) is set here too, once — model events carry it (integration/change-context.ts)
     const change = changeContextFor(request.method, found.route.pattern);
     return runInWorkspace(workspace, () => runWithChange(change, () => runAsActor(actor, async () => {
