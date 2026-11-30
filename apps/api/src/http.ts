@@ -49,7 +49,7 @@ export interface ApiRequest {
    * Important: "no principal" alone does not tell a full API key from a read-only one. Routes that need an admin read
    *    this instead of assuming (red-team M2, 2026-10-16: a read-only key passed the admin check and read contact details).
    */
-  access?: { level: 'full' | 'read-only'; via: 'session' | 'apikey' | 'open' };
+  access?: { level: 'full' | 'read-only'; via: 'session' | 'apikey' | 'open' | 'connect' };
 }
 
 export interface ApiResponse {

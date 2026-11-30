@@ -1,0 +1,22 @@
+/** English dictionary — one-click app connection, vexplor.connect/1 (apps/api/src/connect/). Key = the original Korean text verbatim */
+export const EN_CONNECT: Record<string, string> = {
+  "승인할 범위를 한 개 이상 고르십시오.": "Choose at least one scope to approve.",
+  "요청에 없는 범위는 승인할 수 없습니다: {0}": "Scopes that were not requested cannot be approved: {0}",
+  "연결 요청 {0}을(를) 찾을 수 없습니다 — 만료되었거나 이미 처리되었습니다.": "Connection request {0} not found — it expired or was already handled.",
+  "이미 승인하거나 거부한 요청입니다.": "This request was already approved or denied.",
+  "작업 공간을 알 수 없어 승인할 수 없습니다.": "The workspace is unknown, so the request cannot be approved.",
+  "연결 {0}을(를) 찾을 수 없습니다.": "Connection {0} not found.",
+  "appName 은 1~80자 문자열이어야 합니다.": "appName must be a string of 1 to 80 characters.",
+  "appName 에 제어 문자를 넣을 수 없습니다.": "appName must not contain control characters.",
+  "appUrl 은 http 또는 https 절대 주소여야 합니다.": "appUrl must be an absolute http or https address.",
+  "scopes 는 한 개 이상인 배열이어야 합니다.": "scopes must be an array with at least one entry.",
+  "scopes 에 이 서버가 주지 않는 범위가 있습니다.": "scopes contains a scope this server does not grant.",
+  "연결 요청이 너무 많습니다 — 잠시 뒤에 다시 시도하십시오.": "Too many connection requests — try again shortly.",
+  "승인을 기다리는 연결 요청이 너무 많습니다 — 잠시 뒤에 다시 시도하십시오.": "Too many connection requests are waiting for approval — try again shortly.",
+  "requestId 가 필요합니다.": "requestId is required.",
+  "이 경로에서 받지 않는 메서드입니다.": "This method is not accepted on this path.",
+  "연결 토큰이 없거나 해지되었습니다.": "The connection token does not exist or was revoked.",
+  "작업 공간을 나누기 전에 승인된 연결입니다 — 해지하고 다시 연결하십시오.": "This connection was approved before workspaces were split — revoke it and connect again.",
+  "연결 토큰으로는 읽기만 할 수 있습니다.": "A connection token can only read.",
+  "이 연결에 승인되지 않은 범위입니다.": "This connection was not approved for this scope.",
+};

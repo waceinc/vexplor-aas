@@ -19,10 +19,13 @@ import { defineConfig } from 'vite';
  * Important: `bundles` (open reference bundle) was added — without it, opening a bundle returns 404 only in the dev build.
  * Important: `auth` (login, sign-up, account) was added — without it the dev build's welcome screen falls back to token entry instead of account login (2026-10-13).
  * Important: `integrations` (MES / ERP / CMMS feed, subscriptions, exports) was added — the per-package paths live under `packages` already.
+ * Important: `connect` and `.well-known` (vexplor.connect/1 app connection) were added. `/integrations` is also the
+ *    screen address an app's approval link opens; the built server answers it with the app shell (server.ts SPA
+ *    fallback), but this dev proxy sends it to the API, which has no shell — in dev, open the link on the built server.
  */
 const API_TARGET = process.env['AAS_API_URL'] ?? 'http://127.0.0.1:8080';
 const API_PATHS =
-  '^/(packages|bundles|description|health|auth|rules|policy|opcua|opcua-status|collect-status|registry-conflicts|integrations|edge)(?=/|$|\\?)';
+  '^/(packages|bundles|description|health|auth|rules|policy|opcua|opcua-status|collect-status|registry-conflicts|integrations|edge|connect|\\.well-known)(?=/|$|\\?)';
 const API_PROXY = { [API_PATHS]: API_TARGET };
 
 export default defineConfig({

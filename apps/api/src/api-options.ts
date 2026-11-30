@@ -18,6 +18,7 @@ import type { UndoStack } from './undo.js';
 import type { EdgeLimits } from './edge/routes-edge.js';
 import type { EdgeRegistry } from './edge/state.js';
 import type { EdgeTraffic } from './edge/traffic.js';
+import type { ConnectRegistry } from './connect/state.js';
 import type { ServerStoreKind } from './routes/server-status.js';
 
 export interface ApiOptions {
@@ -109,6 +110,13 @@ export interface ApiOptions {
   edgeRegistry?: EdgeRegistry;
   /** Batches taken and refused in the last hour — createApi creates it with the registry (admin server status) */
   edgeTraffic?: EdgeTraffic;
+  /**
+   * One-click app connection, vexplor.connect/1 (connect/). On by default wherever the store keeps runtime state; never
+   * in demo mode. `enabled: false` turns it off (server.ts: `CONNECT=off`). `now` is for tests.
+   */
+  connect?: { enabled?: boolean; now?: () => number };
+  /** The connect registry — createApi creates it and passes it to the route table */
+  connectRegistry?: ConnectRegistry;
   /** What the admin's server status reports about this deployment (2.8.0). The store kind is derived when omitted */
   server?: {
     storeKind?: ServerStoreKind;

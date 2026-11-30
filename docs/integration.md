@@ -10,7 +10,7 @@ decision here is [design/integration-v1.md](design/integration-v1.md).
 
 | Chapter | Contents |
 |---|---|
-| [1](#1-what-integrates-how) | What integrates how — and what this tool never does |
+| [1](#1-what-integrates-how) | What integrates how — and what this tool never does; one-click app connection (vexplor.connect/1) |
 | [2](#2-turning-it-on) | Turning it on — settings, the Integrations window |
 | [3](#3-identity-and-join-keys) | Identity and join keys — globalAssetId, serial numbers, external references, discovery |
 | [4](#4-events) | Events — envelope, catalogue, ordering and idempotency, the pull feed |
@@ -50,6 +50,35 @@ on its equipment screen, check the preview, import. Type and Instance files are 
 same file again changes nothing. No subscription, export or factory install is needed for this. Live values are collected
 and kept by AAS Studio itself.
 
+### Other apps — one-click connection (vexplor.connect/1)
+
+An app such as DataFlows can get a **read token with one approval** — the person types only this server's address
+into the app, and nobody copies a key. The protocol is the vexplor.connect/1 specification (DataFlows repository,
+docs/connect); AAS Studio is the receiving side.
+
+1. The app reads `GET /.well-known/vexplor-connect` (no sign-in): the endpoints, the scopes this server gives and the
+   approval screen (`approvalUrl`, built from `AAS_PUBLIC_URL`, else from the request's `Host`).
+2. The app asks `POST /connect/v1/requests` with its name, address and scopes, and shows the person a code such as
+   `ABCD-2345` and a link to **Integrations → External apps** (`/integrations?tab=apps&code=…`). A request lives 10
+   minutes; one address may ask 10 times a minute (then 429 `rate_limited`).
+3. An **administrator signed in on the screen** compares the code with the one the app shows, unticks scopes it should
+   not have, and approves — or denies. API keys and app tokens cannot approve.
+4. The app polls `POST /connect/v1/token` every 5 seconds and receives `vct_…` **once**; asking faster gives
+   `slow_down`, a denied request `access_denied`, an expired or already-used one `expired_token`.
+
+| Scope | Opens (GET and HEAD only) |
+|---|---|
+| `aas:read` | `GET /packages` · `GET /packages/{id}/api/v3.0/**` (Part 2 reads, also under `/api/v3`) |
+| `values:read` | `GET /packages/{id}/values` · `GET /packages/{id}/live` |
+| `events:read` | `GET /integrations/events` |
+
+Everything else answers **403** for an app token — writes, other paths, scopes not approved. A revoked token answers
+**401**. **Integrations → External apps** lists the connections with their scopes, when they were made and last used,
+and revokes them. The server keeps only SHA-256 hashes of the request ids, codes and tokens, and an approved connection
+survives a restart. A connection belongs to the workspace of the administrator who approved it (`AAS_WORKSPACE=private`)
+and never sees other workspaces; finer limits (per file) are not offered. `CONNECT=off` turns the feature off; it is
+always off in demo mode.
+
 ## 2. Turning it on
 
 The event log and the pull feed **always work** — every model change is recorded whether or not integrations are on.
@@ -70,7 +99,8 @@ Pushing (webhooks, MQTT), state detection and master-data notifications start on
 | `OPCUA_CLIENT_TRUST` | — | `first-use` accepts a server certificate the first time it is seen |
 | `OPCUA_CLIENT_CREDENTIALS` | — | JSON file `{ "<endpoint>": { "userName", "password" } }` for equipment whose AID asks for a user name. Shared by OPC UA and, from 2.8.0, MQTT brokers with "Login required" (key e.g. `mqtt://10.0.0.7:1883`). "Load from equipment" logs in with it too. Passwords never go into the AAS |
 | `EDGE` | empty | Empty: an admin turns it on in Settings → Remote collectors (off until then). `on` always on, `off` always off (docs/edge-install.md) |
-| `AAS_PUBLIC_URL` (existing) | — | Public address; event `dataschema`, links and document URLs become absolute when set |
+| `CONNECT` | empty | `off` turns off one-click app connection (vexplor.connect/1, chapter 1). Empty: on, except in demo mode |
+| `AAS_PUBLIC_URL` (existing) | — | Public address; event `dataschema`, links, document URLs and the app-connection approval address become absolute when set |
 
 ```bash
 # generate a master key once and keep it with the database backup
@@ -83,7 +113,7 @@ With Docker, put the values in `.env` (see `.env.example`); `docker-compose.yml`
 
 | Who | Sees |
 |---|---|
-| Administrator (signed-in session) | Status · Subscriptions (with deliveries) · Exports · Readiness · Rules · External references · OPC UA certificates |
+| Administrator (signed-in session) | Status · Subscriptions (with deliveries) · Exports · Readiness · Rules · External references · OPC UA certificates · External apps |
 | Editor | Feed address · Exports · Readiness · per-file Rules · External references (server rules read-only) |
 | Viewer, read-only API key | Feed address · Exports · Readiness |
 
@@ -723,6 +753,9 @@ Sign this with the customer before go-live.
 
 ## 14. Changes in this release
 
+- **One-click app connection (next release).** vexplor.connect/1 receiving side: `GET /.well-known/vexplor-connect`,
+  `POST /connect/v1/requests`, `POST /connect/v1/token`, approval in Integrations → External apps, read-only `vct_`
+  tokens limited to `aas:read` · `values:read` · `events:read` (chapter 1). Existing API keys and sessions are unchanged.
 - **Range limits in tag hints (2.12.0).** `limits[]` also comes from a `Range` with the value's semanticId (`min` →
   `lsl`, `max` → `usl`), after the property pairs. Same schema; a consumer that assumed `usl` only gets `lsl` rows too.
 - **XGT (2.11.0).** Automatic collection reads LS ELECTRIC XGK · XGI · XGR · XGB PLCs over the XGT dedicated

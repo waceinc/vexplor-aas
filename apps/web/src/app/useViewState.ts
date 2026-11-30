@@ -59,7 +59,8 @@ export function useViewState() {
   /** When the "Serving" chip is clicked — only here do we explain what the address means */
   const [showOpcua, setShowOpcua] = useState(false);
   /** MES / ERP / CMMS integration window (Settings → Integrations) — what it shows depends on the role */
-  const [showIntegrations, setShowIntegrations] = useState(false);
+  // Opened at start when the page address is the integrations window (an app's approval link, vexplor.connect/1)
+  const [showIntegrations, setShowIntegrations] = useState(() => globalThis.location?.pathname === '/integrations');
   const [showEdge, setShowEdge] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const bundleInput = useRef<HTMLInputElement>(null);
