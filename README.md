@@ -73,6 +73,7 @@ whenever machines change — and they too report that creating the AAS itself is
 
 | Feature | Release | Detail |
 |---|---|---|
+| **node-opcua 2.189.0** | 2.12.3 | The OPC UA library goes from 2.187.31 to 2.189.0. Since 2.189.0 loading it reads no file beside the code ([node-opcua#1922](https://github.com/node-opcua/node-opcua/issues/1922)), so a bundled program such as VEXPLOR Edge needs no rewrites at packaging time. The server's own OPC UA server still loads the standard nodeset from the installed package, as before. No feature, API or storage change; rebuild a running image to take it |
 | **Node.js security releases** | 2.12.2 | The Docker image now pins Node.js 24.22.1 (it followed the floating `node:24` tag before), and `engines` asks for Node.js 22.23.4 or later — the October 2026 Node.js security releases. `undici` goes to 8.12.3. The site bundle for Linux now carries VEXPLOR Edge 1.3.1 (it still named 1.1.0). No feature or storage change; rebuild a running image to take it |
 | **Empty list elements in XML read as empty lists** | 2.12.1 | A list closed with no items (`<qualifiers />`, `<description />`, a collection's `<value />` …) was read as the empty string. In KOSMO's 179 public reference models the check then stopped part way in 45 files and a saved copy could not be opened again for 27; both are now 0. The empty list is kept as it was and reported by `PKG-EMPTY-ARRAY` (auto-fix). `scripts/lint.mjs` now checks each file by its own metamodel version and looks into subfolders. New guide: [using KOSMO reference models](docs/kosmo-compat.md) with a file-by-file table |
 | **Range limits in tag hints** | 2.12.0 | A `Range` element with the same semanticId as a tag's value now gives limits too — its `min` as `lsl`, its `max` as `usl` — so a receiver such as Logic Studio gets lower specification limits from the file. Limits from the KOSMO property pairs come first, ranges after; a tag may carry several of the same bound, each with its `source`, for a person to choose. No schema change. The KOSMO model files in use today hold no `Range`, so their hints are unchanged; for a lower limit, add a `Range` with the value's semanticId and an idShort different from the value's ([integration](docs/integration.md)) |
@@ -188,7 +189,7 @@ uses them) are attached to each GitHub release as npm tarballs (`node scripts/pa
 checksums in `SHA256SUMS`). Install them **by release URL**:
 
 ```json
-"@aas/aasx": "https://github.com/waceinc/vexplor-aas/releases/download/v2.12.2/aas-aasx-2.12.2.tgz"
+"@aas/aasx": "https://github.com/waceinc/vexplor-aas/releases/download/v2.12.3/aas-aasx-2.12.3.tgz"
 ```
 
 Never by version number — the `@aas` scope on the public npm registry is not ours, so `"@aas/core": "^2.0.0"` would
