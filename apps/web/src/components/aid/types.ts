@@ -16,6 +16,11 @@ export interface TagRow {
    * ABCD (default, high word and byte first) · CDAB · BADC · DCBA — the names Modbus tools use.
    */
   order?: ModbusOrder;
+  /**
+   * MQTT only — which value inside a JSON message (`vxp_payloadPath`, 2.13.0): `data[0]` · `data.hr1` · `[-1].data[0]`.
+   * '' or absent = the whole body, as before
+   */
+  payloadPath?: string;
   /** S7 · MC · XGT only — the PLC data type joined to the address on "Create" (`DB10.DBD4` + `REAL`); '' = the address default */
   plcType?: string;
   /** Form fields kept from an existing link ("Edit link") that the screen does not show — written back unchanged */

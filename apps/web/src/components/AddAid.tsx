@@ -256,11 +256,12 @@ export function AddAid({ packageId, leafNames, busy, outEndpoint, onCancel, onDo
         {patternOpen && (
           <AidPattern
             hrefExample={protocol === 'MODBUS' ? '{n}' : protocol === 'MQTT' ? 'plant/zone{n}/temp' : protocol === 'S7' ? 'DB1.DBW{n}' : protocol === 'MC' || protocol === 'XGT' ? 'D{n}' : 'ns=1;s=Zone{n}.Temp'}
+            {...(protocol === 'MQTT' ? { pathExample: 'data[{n}]' } : {})}
             onClose={() => setPatternOpen(false)}
             onAdd={(made) => {
               const extra = protocol === 'MODBUS' ? { type: 'integer', entity: 'HoldingRegister', dataType: 'xsd:unsignedShort' } : {};
               const kept = rows.filter((row) => row.name.trim() !== '' || row.href.trim() !== '');
-              setRows([...kept, ...made.map((row) => ({ ...EMPTY, ...extra, name: row.name, href: row.href }))]);
+              setRows([...kept, ...made.map((row) => ({ ...EMPTY, ...extra, name: row.name, href: row.href, ...(row.payloadPath ? { payloadPath: row.payloadPath } : {}) }))]);
               setManual(true);
               setPatternOpen(false);
             }}

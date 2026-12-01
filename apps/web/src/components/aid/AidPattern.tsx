@@ -8,17 +8,20 @@ import { expandPattern, PATTERN_LIMIT } from './pattern.js';
 interface Props {
   /** Example of the address template — differs per protocol */
   hrefExample: string;
-  onAdd: (rows: { name: string; href: string }[]) => void;
+  /** MQTT only (2.13.0) — show a value path template; its example. Absent: no such field */
+  pathExample?: string;
+  onAdd: (rows: { name: string; href: string; payloadPath?: string }[]) => void;
   onClose: () => void;
 }
 
-export function AidPattern({ hrefExample, onAdd, onClose }: Props): React.JSX.Element {
+export function AidPattern({ hrefExample, pathExample, onAdd, onClose }: Props): React.JSX.Element {
   const [name, setName] = useState('Tag{i}');
   const [href, setHref] = useState(hrefExample);
   const [from, setFrom] = useState('1');
   const [to, setTo] = useState('4');
   const [step, setStep] = useState('1');
-  const result = expandPattern({ name, href, from: Number(from), to: Number(to), step: Number(step) });
+  const [path, setPath] = useState('');
+  const result = expandPattern({ name, href, from: Number(from), to: Number(to), step: Number(step), ...(pathExample !== undefined ? { payloadPath: path } : {}) });
   const first = result.rows[0];
   const last = result.rows[result.rows.length - 1];
   const problem =
@@ -41,6 +44,18 @@ export function AidPattern({ hrefExample, onAdd, onClose }: Props): React.JSX.El
           {tr('주소 틀')}
           <input className="mono" value={href} onChange={(event) => setHref(event.target.value)} />
         </label>
+        {pathExample !== undefined && (
+          <label>
+            {tr('값 경로 틀')}
+            <input
+              className="mono"
+              value={path}
+              placeholder={pathExample}
+              title={tr('한 토픽의 JSON 에서 고를 값 — 예: data[{n}] 는 0 부터 시작하면 data[0] · data[1] … 비우면 본문 전체')}
+              onChange={(event) => setPath(event.target.value)}
+            />
+          </label>
+        )}
         <label>
           {tr('시작')}
           <input inputMode="numeric" value={from} onChange={(event) => setFrom(event.target.value)} />
@@ -60,7 +75,13 @@ export function AidPattern({ hrefExample, onAdd, onClose }: Props): React.JSX.El
         first &&
         last && (
           <p className="hint mono">
-            {fill(tr('{0}개 — {1} ({2}) … {3} ({4})'), { 0: result.rows.length, 1: first.name, 2: first.href, 3: last.name, 4: last.href })}
+            {fill(tr('{0}개 — {1} ({2}) … {3} ({4})'), {
+              0: result.rows.length,
+              1: first.name,
+              2: first.payloadPath ? `${first.href} · ${first.payloadPath}` : first.href,
+              3: last.name,
+              4: last.payloadPath ? `${last.href} · ${last.payloadPath}` : last.href,
+            })}
           </p>
         )
       )}

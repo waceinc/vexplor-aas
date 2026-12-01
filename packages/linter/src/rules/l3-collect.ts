@@ -7,7 +7,7 @@
  *    edge read list would hand it to every factory PC — the server leaves such an interface out of the list.
  */
 import type { SubmodelElement } from '@aas/core';
-import { fill, tr } from '@aas/core';
+import { PAYLOAD_PATH_FIELD, fill, parsePayloadPath, tr } from '@aas/core';
 import type { LintContext, Report, Rule } from '../types.js';
 
 const AID_PREFIX = 'https://admin-shell.io/idta/AssetInterfacesDescription/';
@@ -55,4 +55,77 @@ export const aid1AddressSecret: Rule = {
   },
 };
 
-export const COLLECT_RULES: readonly Rule[] = [aid1AddressSecret];
+const MQTT_IRI = 'http://www.w3.org/2011/mqtt';
+/** The AID 1.1 protocol terms (IDTA-02017 1.1 Table 3) — the same list @aas/collector protocolOf reads */
+const PROTOCOL_IRIS = new Set(['http://www.w3.org/2011/modbus', MQTT_IRI, 'http://www.w3.org/2011/http', 'http://www.w3.org/2022/bacnet', 'http://opcfoundation.org/UA/WoT-Binding']);
+
+/** An MQTT interface — by the AID 1.1 protocol term when one is stated, else by the endpoint scheme (as the collector decides) */
+function isMqtt(iface: SubmodelElement, base: unknown): boolean {
+  const supplemental = (iface as { supplementalSemanticIds?: { keys?: { value?: string }[] }[] }).supplementalSemanticIds ?? [];
+  const stated = supplemental.flatMap((reference) => (reference.keys ?? []).map((key) => (key.value ?? '').replace(/\/$/, ''))).find((term) => PROTOCOL_IRIS.has(term));
+  if (stated !== undefined) return stated === MQTT_IRI;
+  return typeof base === 'string' && /^mqtts?:\/\//i.test(base.trim());
+}
+
+/**
+ * AID-2 (2.13.0) — the value path an MQTT property states (`vxp_payloadPath`, which value inside a JSON message).
+ * A path the collector cannot read gives "no value" on every read, and a path on another protocol is never used —
+ * both are found here, before a device is approved, rather than on the factory floor.
+ */
+export const aid2PayloadPath: Rule = {
+  id: 'AID-2',
+  layer: 'L3',
+  get title() {
+    return tr('수집 연결 값 경로 검사 — MQTT 값 경로(vxp_payloadPath)는 읽을 수 있는 꼴이고 MQTT 연결에만 둔다');
+  },
+  source: 'IDTA-02017 AssetInterfacesDescription · VEXPLOR vxp_payloadPath',
+  check(ctx: LintContext, report: Report) {
+    (ctx.environment.submodels ?? []).forEach((submodel, s) => {
+      const semantic = submodel.semanticId?.keys?.[0]?.value ?? '';
+      if (!semantic.startsWith(AID_PREFIX) && submodel.idShort !== 'AssetInterfacesDescription') return;
+      ((submodel.submodelElements ?? []) as SubmodelElement[]).forEach((iface, i) => {
+        const parts = children(iface);
+        const endpoint = parts.find((element) => element.idShort === 'EndpointMetadata');
+        const base = (children(endpoint).find((element) => element.idShort === 'base') as { value?: unknown } | undefined)?.value;
+        const mqtt = isMqtt(iface, base);
+        const m = parts.findIndex((element) => element.idShort === 'InteractionMetadata');
+        if (m < 0) return;
+        const p = children(parts[m]).findIndex((element) => element.idShort === 'properties');
+        if (p < 0) return;
+        children(children(parts[m])[p]).forEach((property, k) => {
+          const f = children(property).findIndex((element) => element.idShort === 'forms');
+          if (f < 0) return;
+          const fields = children(children(property)[f]);
+          const at = fields.findIndex((element) => element.idShort === PAYLOAD_PATH_FIELD);
+          if (at < 0) return;
+          const value = (fields[at] as { value?: unknown }).value;
+          const path = typeof value === 'string' ? value : '';
+          let problem: string | undefined;
+          if (!mqtt) {
+            problem = tr('MQTT 연결이 아닌 곳에 값 경로가 있습니다 — 수집기는 이 값을 쓰지 않습니다.');
+          } else {
+            try {
+              parsePayloadPath(path);
+            } catch (error) {
+              problem = error instanceof Error ? error.message : String(error);
+            }
+          }
+          if (problem === undefined) return;
+          const name = property.idShort ?? String(k);
+          report({
+            severity: 'warning',
+            elementType: 'Property',
+            key: PAYLOAD_PATH_FIELD,
+            pointer: `/submodels/${s}/submodelElements/${i}/value/${m}/value/${p}/value/${k}/value/${f}/value/${at}`,
+            kosmoPath: `/submodels/${s}(${submodel.idShort ?? submodel.id})/${iface.idShort ?? i}/InteractionMetadata/properties/${name}/forms/${PAYLOAD_PATH_FIELD}`,
+            message: fill(tr('{0} 의 값 경로({1}): {2}'), { 0: name, 1: path, 2: problem }),
+            remedy: tr('「연결수정」에서 값 경로를 data[0] · data.hr1 · [-1].data[0] 꼴로 고치거나 비우십시오(비우면 본문 전체를 읽습니다).'),
+            fixable: false,
+          });
+        });
+      });
+    });
+  },
+};
+
+export const COLLECT_RULES: readonly Rule[] = [aid1AddressSecret, aid2PayloadPath];

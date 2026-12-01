@@ -704,7 +704,7 @@ The AID defines **where to connect and what to read** (address, NodeId, register
 |---|---|---|---|
 | OPC UA | `opc.tcp://host:4840` | NodeId `ns=1;s=Machine.MotorSpeed` | "Load from equipment" browses the tags |
 | Modbus TCP | `modbus+tcp://host:502/1` (last number = unit ID) | `40` · `1/40` · `1/40?quantity=2` | Choose the register kind (holding · input · coil · discrete input) and data type per row. Conventional addresses like `40001` are converted to kind + zero-based address |
-| MQTT | `mqtt://host:1883` · `mqtts://…` | topic `plant/press/temp` (no wildcards) | Reads the **last value** the device sent. A topic that has not arrived yet shows "Waiting for a value". For a broker that wants a login, turn on "Login required" (8-1) — never put the user name and password in the address |
+| MQTT | `mqtt://host:1883` · `mqtts://…` | topic `plant/press/temp` (no wildcards) | Reads the **last value** the device sent. A topic that has not arrived yet shows "Waiting for a value". For a broker that wants a login, turn on "Login required" (8-1) — never put the user name and password in the address. One JSON message for several tags: a value path per row (below, 2.13.0) |
 | S7 (VEXPLOR extension) | `s7://host[:102]?rack=0&slot=1` | absolute address + type `DB10.DBD4:REAL` · `M10.3` · `MW20:INT` | S7-300 / 400 / 1200 / 1500 over ISO-on-TCP. See "S7 and MC" below |
 | MC protocol (VEXPLOR extension) | `melsec://host:port?series=Q` | device + type `D100` · `D200:REAL` · `D10.3` · `X1F` | MELSEC Q · L · iQ-R · iQ-F, 3E frame binary. See "S7 and MC" below |
 | XGT dedicated protocol (VEXPLOR extension) | `xgt://host[:2004]?series=XGK` | as XG5000 shows it + type `D100` · `D200:REAL` · `D100.3` · `P0001A` · `%MW100` · `%IX0.0.3` | LS ELECTRIC XGK · XGI · XGR · XGB over an FEnet module. See "XGT" below |
@@ -807,6 +807,61 @@ The server must be started with **`COLLECT=on`**.
 
 > **Note:** **collected values are not written back to the model (AASX)**, because the deliverable is a type. Values go into a time-series store only; the file stays as it is.
 
+**MQTT — several tags from one JSON message (value path, 2.13.0).** Many gateways send everything they read as one JSON
+message on one topic. Give each MQTT row a **value path** and each tag takes its own value from that message — no
+converter script on a PC.
+
+| Path | Picks | Fits |
+| --- | --- | --- |
+| `data[0]` | the first element of the `data` array | `{"ts":…,"data":[101,202,303]}` |
+| `data.hr1` | the member `hr1` of `data` | `{"data":{"hr1":101,"hr2":202}}` |
+| `[-1].data[0]` | in a batch of records, the **last** (newest) record's first `data` element; `[0]` is the oldest | `[{"data":[1,2]},{"data":[101,202]}]` |
+| `["temp.c"]` | a member whose name has a dot or a space | `{"temp.c":21.5}` |
+
+- **Grammar.** Names after `.` (the first may go without it, `$` in front is allowed), indexes in `[ ]` (`-1` is the
+  last), quoted names in `["…"]`. Up to 256 characters and 32 steps. Nothing is evaluated — no filters, no wildcards.
+- **Text on the way is opened.** When a step meets text that holds a JSON array or object (`"data":"[101,202]"`), the text
+  is read as JSON. Otherwise an index splits it at spaces, commas and semicolons (`"data":"101 202 303"` → `data[1]` =
+  `202`). A plain-text body is handled the same way.
+- **Types.** Numbers and true/false are used as they are. A number in text becomes a number only for `integer` (whole
+  numbers) and `float` tags — `"12.5"` for an `integer` tag is not rounded; it stays text, so the server reports the type
+  mismatch. An array or object goes in as its JSON text.
+- **No value is never made up.** A path that finds nothing (an index past the end, a missing member, `null`, a broken
+  message) stores the tag as a failed read with the reason — `No value — the received body has no data[4] (path data[4])`
+  — and no number. A topic that has not arrived yet is still "Waiting for a value".
+- **Where it is in the AID.** The form field `vxp_payloadPath` under the property's `forms`, beside `href` (the topic) and
+  `mqv_controlPacket`. It is a VEXPLOR extension, like `vxp_pollingTime`: AID 1.1 (IDTA-02017) describes a payload's shape —
+  `key` for a name the idShort cannot carry, `items` · `properties` for arrays and objects — but has no term that points
+  at "the last record" or "the third number of a text field", and the W3C WoT MQTT binding's form terms (`mqv:retain`,
+  `mqv:controlPacket`, `mqv:qos`, `mqv:topic`, `mqv:filter`) have none either. Another AID tool subscribes to the same
+  topic and reads the whole body. A link without the field reads exactly as before 2.13.0.
+- **Several tags, one topic.** The topic is subscribed once; each tag's stored value records where it came from
+  (`wace/trb246/modbus#payload=[-1].data[2]`). The linter checks the field (`AID-2`): a path it cannot read, or a path on a
+  link that is not MQTT, is a warning.
+- **Remote collector.** The read list carries the path in each tag's `fields` (no contract change). **VEXPLOR Edge 1.4.0
+  or later** reads it; an older edge reads the whole body, and an `integer` or `float` tag then refuses it (`TypeMismatch`).
+
+**Example — Teltonika "Data to Server" (TRB246 · RUTC40 · RUTM10).** A Teltonika device that reads Modbus registers can
+publish them to an MQTT broker with "Data to Server". **The JSON it sends has not been checked on a real device yet** —
+the shapes below are the ones expected. Look at one real message first (`mosquitto_sub -v -t wace/trb246/modbus -C 1`)
+and pick the row that matches.
+
+| Expected message | Value path for the n-th register (from 0) |
+| --- | --- |
+| `[{"TS":"…","ID":"1","data":"101 202 303 404 505"}]` — a record whose `data` is text | `[-1].data[{n}]` |
+| `[{"TS":"…","data":"[101,202,303,404,505]"}]` — `data` is a JSON array in text | `[-1].data[{n}]` |
+| `{"ts":…,"data":[101,202,303,404,505]}` — one object, `data` an array | `data[{n}]` |
+| `[{"data":[…]},{"data":[…]}]` — several records in one message | `[-1].data[{n}]` (the newest) |
+
+1. In the device's Data to Server, send to your broker, topic `wace/trb246/modbus` (any topic without wildcards).
+2. In AAS Studio, **"Create collection link"** → endpoint `mqtt://<broker>:1883` → **"+ Many from a pattern"**: name template
+   `HR{i}`, address template `wace/trb246/modbus`, value path template `[-1].data[{n}]`, start `0`, end `4` → **"Add 5"**.
+   Set the type of the five rows to `integer` (`float` for scaled values).
+3. Optional: one more row with the same topic, no value path and type `string` (`RawJson`) shows the whole message — the
+   quickest way to see the real shape and fix the path.
+4. **"Create"**, then "Collect" (or approve the remote collector's list). If the name of the field is not `data`, change
+   the path, not the device.
+
 ### 8-1. Create a collection link
 
 Without an AID, the right pane shows **"Create collection link"**.
@@ -831,7 +886,8 @@ Without an AID, the right pane shows **"Create collection link"**.
    - A Modbus register row has a **byte and word order** field — `ABCD` (high first, default) · `CDAB` (words swapped) · `BADC` (bytes swapped) · `DCBA` (both swapped). If floats or 32-bit integers come out as nonsense, pick the order the device manual gives
 
    ![Modbus order, unit and read period](images/manual/en/m43-aid-modbus-order.png)
-   - For many tags of the same shape, use **"+ Many from a pattern"** — name template (`Zone{i}_Temp`) · address template (`ns=1;s=Zone{n:2}.Temp`, `{n}` for Modbus) · start · end · step. `{n}` is the number (from start, by step), `{i}` is the position (from 1), `{n:2}` pads the number with zeros to two digits
+   - For many tags of the same shape, use **"+ Many from a pattern"** — name template (`Zone{i}_Temp`) · address template (`ns=1;s=Zone{n:2}.Temp`, `{n}` for Modbus) · start · end · step. `{n}` is the number (from start, by step), `{i}` is the position (from 1), `{n:2}` pads the number with zeros to two digits. For MQTT the address template is the topic (`plant/zone{n}/temp`), and a **value path template** (`data[{n}]`) gives each tag its value from one JSON message (2.13.0, §8 above)
+   - An MQTT row has a **value path** box beside the topic (optional — empty reads the whole body; a path that cannot be read is outlined)
 
    ![Many from a pattern](images/manual/en/m38-tag-pattern.png)
 4. **"Create"** — an AID submodel (IDTA-02017) is created per the specification
@@ -1016,6 +1072,7 @@ S7 and MC PLCs (2.10.0, VEXPLOR extension bindings, read only — the start of �
 factory PC needs TCP **102** to an S7 PLC and the port set in a MELSEC PLC's Ethernet settings. Tested against test
 servers built from the published formats. XGT PLCs (2.11.0, the same kind of extension)
 need TCP **2004** from the factory PC and **VEXPLOR Edge 1.3.0 or later**.
+An MQTT value path (2.13.0, §8) is read by **VEXPLOR Edge 1.4.0 or later** — an older edge reads the whole message.
 
 After that the same screen shows the last batch, values received and machine connections, and **pauses, resumes or
 revokes**. What each state means and the API: **[edge-install.md](edge-install.md)**; installing, layouts and

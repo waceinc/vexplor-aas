@@ -1520,4 +1520,11 @@ export const EN_MORE: Record<string, string> = {
   "아직 쓰지 않음": "Not used yet",
   "외부 앱 연결": "External apps",
   "외부 앱 연결은 관리자 계정으로 로그인해야 승인할 수 있습니다.": "Sign in with an admin account to approve external app connections.",
+
+  // Collection link — MQTT value path (2.13.0)
+  '값 경로 틀': 'Value path template',
+  '한 토픽의 JSON 에서 고를 값 — 예: data[{n}] 는 0 부터 시작하면 data[0] · data[1] … 비우면 본문 전체': 'The value to pick from one topic\'s JSON — e.g. data[{n}] starting at 0 gives data[0] · data[1] … Empty: the whole body',
+  '태그 {0} 값 경로': 'Tag {0} value path',
+  'JSON 본문에서 이 태그의 값 — 예: data[0] · data.hr1 · [-1].data[0](묶음의 마지막 건). 비우면 본문 전체(숫자 · 참거짓 · {"value": n})': 'This tag\'s value in the JSON body — e.g. data[0] · data.hr1 · [-1].data[0] (the last record of a batch). Empty: the whole body (a number · true/false · {"value": n})',
+  '값 경로(선택)': 'Value path (optional)',
 };

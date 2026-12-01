@@ -29,6 +29,7 @@ import { EN_INTEGRATION_API } from './en/integration-api.js';
 import { EN_INTEGRATION_EXPORTS } from './en/integration-exports.js';
 import { EN_EDGE } from './en/edge.js';
 import { EN_CONNECT } from './en/connect.js';
+import { EN_PAYLOAD } from './en/payload.js';
 import { EN_METAMODEL_IO } from './en/metamodel-io.js';
 
 export type Lang = 'ko' | 'en';
@@ -72,6 +73,7 @@ const DICTIONARIES: readonly Record<string, string>[] = [
   EN_INTEGRATION_EXPORTS,
   EN_EDGE,
   EN_CONNECT,
+  EN_PAYLOAD,
   EN_METAMODEL_IO,
 ];
 

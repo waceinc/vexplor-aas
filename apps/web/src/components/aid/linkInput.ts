@@ -41,6 +41,7 @@ export function rowsOf(iface: AidInterfaceView): TagRow[] {
       row.dataType = fields['modv_type'] ?? 'xsd:unsignedShort';
       row.order = orderOf(fields);
     }
+    if (protocol === 'MQTT' && fields['vxp_payloadPath']) row.payloadPath = fields['vxp_payloadPath'];
     if (protocol === 'S7' || protocol === 'MC' || protocol === 'XGT') {
       const { address, plcType } = splitPlcHref(protocol, property.href);
       row.href = address;
@@ -65,7 +66,7 @@ export function periodTextOf(iface: AidInterfaceView): string {
   return ms === undefined ? '' : String(ms / 1000);
 }
 
-/** Protocol-specific form items (AID binding) — Modbus: register kind · data type · order, MQTT: subscription */
+/** Protocol-specific form items (AID binding) — Modbus: register kind · data type · order, MQTT: subscription and value path */
 export function formFor(protocol: AidProtocolChoice | undefined, row: TagRow): { form?: Record<string, string> } {
   const keep = row.keep ?? {};
   if (protocol === 'MODBUS') {
@@ -80,7 +81,10 @@ export function formFor(protocol: AidProtocolChoice | undefined, row: TagRow): {
       },
     };
   }
-  if (protocol === 'MQTT') return { form: { ...keep, mqv_controlPacket: 'subscribe' } };
+  if (protocol === 'MQTT') {
+    const path = row.payloadPath?.trim() ?? '';
+    return { form: { ...keep, mqv_controlPacket: 'subscribe', ...(path !== '' ? { vxp_payloadPath: path } : {}) } };
+  }
   return {};
 }
 
