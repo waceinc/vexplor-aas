@@ -24,7 +24,7 @@ This used to take three tools. VEXPLOR AAS Studio brings the work together and i
 
 **Website:** [wace.me/en-platform-aas-studio](https://wace.me/en-platform-aas-studio)
 
-**Docs:** [Usage](docs/usage.md) · [Install](docs/install.md) · [Deployment & hosting](docs/deployment.md) · [The 52 rules](docs/rules.md) · [Using it with Logic Studio](docs/logic-studio.md)
+**Docs:** [Usage](docs/usage.md) · [Install](docs/install.md) · [Deployment & hosting](docs/deployment.md) · [The 53 rules](docs/rules.md) · [Using it with Logic Studio](docs/logic-studio.md)
 — every document is also available in Korean.
 
 ---
@@ -42,7 +42,7 @@ does not end as a document but becomes **operating data with live values from th
 | What people hit on the floor | In VEXPLOR AAS Studio |
 |---|---|
 | Attaching to machines and PLCs that already run | Collects from OPC UA, Modbus TCP and MQTT per the AID in the AAS, and reads S7, MELSEC (MC protocol) and LS ELECTRIC XGT PLCs directly — read only, a VEXPLOR extension binding. The remote collector sends outward only; PLC programs are not changed |
-| Building an AAS by hand | Start from a filled sample, fill values at once from tables or CSV; 52 rules point out problems and 19 fix them automatically |
+| Building an AAS by hand | Start from a filled sample, fill values at once from tables or CSV; 53 rules point out problems and 19 fix them automatically |
 | One tool per job | Open, edit, check, Part 2 REST, field value collection and OPC UA publishing in one screen |
 | Passing the standard, failing the receiver | Checks the Korean receiving validator's (KOSMO Validator) business rules — semantic ID allow-list, mandatory submodels, package structure — before submission, and shows conflicts with the standard as a policy the user decides |
 
@@ -56,7 +56,7 @@ whenever machines change — and they too report that creating the AAS itself is
 | | |
 |---|---|
 | **Open & edit** | Load AASX (JSON or XML), browse it as a tree, edit values, elements, submodels and concept descriptions. Fill many values at once from a submodel value table or from a CSV equipment list |
-| **Lint** | [52 rules](docs/rules.md) in three layers — package structure (L1), metamodel constraints (L2), submission business rules (L3) |
+| **Lint** | [53 rules](docs/rules.md) in three layers — package structure (L1), metamodel constraints (L2), submission business rules (L3) |
 | **Auto-fix** | Preview the fixable findings (19 rules), choose, apply at once. Every relocation is recorded |
 | **Report** | A printable HTML validation report |
 | **What to fill** | With the IDTA templates installed, every value row shows required · collected · optional, and "Show only what to fill" hides the rest |
@@ -69,10 +69,11 @@ whenever machines change — and they too report that creating the AAS itself is
 | **Accounts** | Admin / editor / viewer, with an audit trail of who changed what |
 | **English & Korean, light & dark** | The interface **and** everything the server writes — findings, rule descriptions, the validation report, bundle README, errors — come in English or Korean. If you never choose, the browser language decides (Korean browser → Korean, anything else → English). Light and dark themes |
 
-## What's new in 2.3 – 2.12
+## What's new in 2.3 – 2.13
 
 | Feature | Release | Detail |
 |---|---|---|
+| **One MQTT message, several tags — value path** | 2.13.0 | An MQTT property can name the value it takes from a JSON message: `data[0]`, `data.hr1`, `[-1].data[0]` (the last record of a batch). A gateway that sends all its registers as one JSON message (Teltonika "Data to Server" and the like) now feeds one tag per value without a converter script. Text holding a JSON array or space-separated numbers is opened on the way; a number in text becomes a number only for `integer` and `float` tags; a path that finds nothing is "no value" with the reason, never 0. The path is the form field `vxp_payloadPath` — AID 1.1 has no term for it, so it is a VEXPLOR extension beside `vxp_pollingTime`; a link without it reads exactly as before. "Create collection link" has a value path box per MQTT row and a value path template in "Many from a pattern"; new rule `AID-2`. The remote collector reads it from VEXPLOR Edge 1.4.0 — [usage §8](docs/usage.md#8-collecting-live-values-opc-ua--modbus-tcp--mqtt) |
 | **node-opcua 2.189.0** | 2.12.3 | The OPC UA library goes from 2.187.31 to 2.189.0. Since 2.189.0 loading it reads no file beside the code ([node-opcua#1922](https://github.com/node-opcua/node-opcua/issues/1922)), so a bundled program such as VEXPLOR Edge needs no rewrites at packaging time. The server's own OPC UA server still loads the standard nodeset from the installed package, as before. No feature, API or storage change; rebuild a running image to take it |
 | **Node.js security releases** | 2.12.2 | The Docker image now pins Node.js 24.22.1 (it followed the floating `node:24` tag before), and `engines` asks for Node.js 22.23.4 or later — the October 2026 Node.js security releases. `undici` goes to 8.12.3. The site bundle for Linux now carries VEXPLOR Edge 1.3.1 (it still named 1.1.0). No feature or storage change; rebuild a running image to take it |
 | **Empty list elements in XML read as empty lists** | 2.12.1 | A list closed with no items (`<qualifiers />`, `<description />`, a collection's `<value />` …) was read as the empty string. In KOSMO's 179 public reference models the check then stopped part way in 45 files and a saved copy could not be opened again for 27; both are now 0. The empty list is kept as it was and reported by `PKG-EMPTY-ARRAY` (auto-fix). `scripts/lint.mjs` now checks each file by its own metamodel version and looks into subfolders. New guide: [using KOSMO reference models](docs/kosmo-compat.md) with a file-by-file table |
@@ -189,7 +190,7 @@ uses them) are attached to each GitHub release as npm tarballs (`node scripts/pa
 checksums in `SHA256SUMS`). Install them **by release URL**:
 
 ```json
-"@aas/aasx": "https://github.com/waceinc/vexplor-aas/releases/download/v2.12.3/aas-aasx-2.12.3.tgz"
+"@aas/aasx": "https://github.com/waceinc/vexplor-aas/releases/download/v2.13.0/aas-aasx-2.13.0.tgz"
 ```
 
 Never by version number — the `@aas` scope on the public npm registry is not ours, so `"@aas/core": "^2.0.0"` would

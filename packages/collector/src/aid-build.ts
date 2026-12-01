@@ -11,7 +11,7 @@
  *    if build and parse diverge, you get "created it but collection doesn't work". Tests pin the round trip.
  */
 import type { SubmodelElement } from '@aas/core';
-import { fill, tr } from '@aas/core';
+import { PAYLOAD_PATH_FIELD, fill, parsePayloadPath, tr } from '@aas/core';
 import { AidBuildError, prop, ref, smc } from './aid-build-parts.js';
 import { checkSecurity, securityElements, securityTerms, type AidSecurityInput } from './aid-build-security.js';
 import { plcHrefCheck, withBinding } from './aid-build-plc.js';
@@ -55,7 +55,8 @@ export interface AidTagInput {
   unit?: string;
   /**
    * Protocol-specific form fields (2026-10-14) — Modbus uses modv_* (entity · function · type · byte order · unitID),
-   * MQTT uses mqv_* (controlPacket · qos · retain). Only names listed in FORM_FIELDS are accepted. Not used for OPC UA.
+   * MQTT uses mqv_* (controlPacket · qos · retain) and `vxp_payloadPath` (2.13.0 — which value inside a JSON message).
+   * Only names listed in FORM_FIELDS are accepted. Not used for OPC UA.
    */
   form?: Readonly<Record<string, string>>;
 }
@@ -107,6 +108,8 @@ const FORM_FIELDS: Record<string, { protocol: AidBuildProtocol; ns: string; valu
   mqv_controlPacket: { protocol: 'MQTT', ns: MQTT_NS, values: ['subscribe'] },
   mqv_qos: { protocol: 'MQTT', ns: MQTT_NS, values: ['0', '1'] },
   mqv_retain: { protocol: 'MQTT', ns: MQTT_NS, values: ['true', 'false'] },
+  // Which value inside a JSON message (2.13.0) — no AID 1.1 or WoT MQTT term says this, so it is ours (payload-path.ts)
+  [PAYLOAD_PATH_FIELD]: { protocol: 'MQTT', ns: 'urn:vexplor:aid:payloadPath' },
 };
 
 export interface AidBuildInput {
@@ -171,6 +174,13 @@ export function checkAidInput(input: AidBuildInput): void {
     for (const [key, value] of Object.entries(tag.form ?? {})) {
       const rule = FORM_FIELDS[key];
       if (!rule || rule.protocol !== protocol) throw new AidBuildError(fill(tr('{0}에 쓸 수 없는 폼 항목입니다: {1}'), { 0: tag.name, 1: key }));
+      if (key === PAYLOAD_PATH_FIELD) {
+        try {
+          parsePayloadPath(value);
+        } catch (error) {
+          throw new AidBuildError(fill(tr('{0}의 값 경로: {1}'), { 0: tag.name, 1: error instanceof Error ? error.message : String(error) }));
+        }
+      }
       if (rule.values && !rule.values.includes(value)) {
         throw new AidBuildError(
           fill(tr('{0}의 {1} 값이 이상합니다: {2} — 쓸 수 있는 것: {3}'), { 0: tag.name, 1: key, 2: value, 3: rule.values.join(' · ') }),

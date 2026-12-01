@@ -2,6 +2,7 @@
  * Create collection connection — picked tags — name · address · type on one line. Names not in the model are flagged with a border.
  * Split out of components/AddAid.tsx (componentization, 2026-10-13) — markup and comments are verbatim from before the move.
  */
+import { parsePayloadPath } from '@aas/core';
 import { fill, tr } from '../../i18n.js';
 import { PLC_TYPE_CHOICES, plcHrefOf, plcHrefOk } from './plc.js';
 import { aidTypeOf, fromModiconAddress, MODBUS_ENTITIES, MODBUS_ORDERS, MODBUS_TYPES, type AidProtocolChoice } from './protocol.js';
@@ -36,6 +37,18 @@ export function PickedTags({ rows, setRows, leafNames, protocol = 'OPCUA', endpo
   const update = (index: number, patch: Partial<TagRow>): void => setRows(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   const modbus = protocol === 'MODBUS';
   const plc = protocol === 'S7' || protocol === 'MC' || protocol === 'XGT' ? protocol : undefined;
+  const mqtt = protocol === 'MQTT';
+  /** MQTT: a value path the server would refuse (same grammar, @aas/core payload-path.ts) — '' means the whole body */
+  const pathProblem = (row: TagRow): string | undefined => {
+    const path = row.payloadPath?.trim() ?? '';
+    if (!mqtt || path === '') return undefined;
+    try {
+      parsePayloadPath(path);
+      return undefined;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  };
   /** S7 · MC · XGT: mark an address the server would refuse — the server still decides on "Create" */
   const plcBad = (row: TagRow): boolean => plc !== undefined && row.href.trim() !== '' && !plcHrefOk(plc, endpoint, plcHrefOf(row.href, row.plcType));
   return (
@@ -71,6 +84,17 @@ export function PickedTags({ rows, setRows, leafNames, protocol = 'OPCUA', endpo
                         : 'NodeId'
             }
           />
+          {mqtt && (
+            <input
+              value={row.payloadPath ?? ''}
+              className={pathProblem(row) ? 'mono path-input miss' : 'mono path-input'}
+              aria-label={fill(tr('태그 {0} 값 경로'), { 0: index + 1 })}
+              aria-invalid={pathProblem(row) !== undefined || undefined}
+              title={pathProblem(row) ?? tr('JSON 본문에서 이 태그의 값 — 예: data[0] · data.hr1 · [-1].data[0](묶음의 마지막 건). 비우면 본문 전체(숫자 · 참거짓 · {"value": n})')}
+              onChange={(event) => update(index, { payloadPath: event.target.value })}
+              placeholder={tr('값 경로(선택)')}
+            />
+          )}
           {plc && (
             <select
               className="plc-type"

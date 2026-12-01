@@ -433,4 +433,8 @@ export const EN_LINTER_RULES: Record<string, string> = {
   "수집 연결 주소 검사 — 접속 주소(base)에 사용자 이름 · 암호를 넣지 않는다": "Collection link address check — no user name or password in the address (base)",
   "접속 주소에 사용자 이름 · 암호가 들어 있습니다: {0} — 파일을 받는 모든 사람에게 비밀번호가 함께 갑니다. 원격 수집기 목록에서도 빠집니다.": "The address carries a user name and password: {0} — the password goes to everyone who gets the file. It is also left out of the remote collector list.",
   "「연결수정」에서 주소의 사용자 이름 · 암호를 떼고 「로그인 필요」를 켜십시오. 사용자 이름 · 암호는 서버의 credentials 파일과 공장 PC 의 credentials.json 에 그 주소로 적습니다.": "In \"Edit link\", take the user name and password out of the address and turn on \"Login required\". Write the user name and password under that address in the server's credentials file and in credentials.json on the factory PC.",
+  "수집 연결 값 경로 검사 — MQTT 값 경로(vxp_payloadPath)는 읽을 수 있는 꼴이고 MQTT 연결에만 둔다": "Collection link value path check — an MQTT value path (vxp_payloadPath) is readable and only on MQTT links",
+  "MQTT 연결이 아닌 곳에 값 경로가 있습니다 — 수집기는 이 값을 쓰지 않습니다.": "A value path on a link that is not MQTT — the collector does not use it.",
+  "{0} 의 값 경로({1}): {2}": "Value path of {0} ({1}): {2}",
+  "「연결수정」에서 값 경로를 data[0] · data.hr1 · [-1].data[0] 꼴로 고치거나 비우십시오(비우면 본문 전체를 읽습니다).": "In \"Edit link\", write the value path like data[0] · data.hr1 · [-1].data[0], or clear it (empty reads the whole body).",
 };

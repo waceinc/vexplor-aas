@@ -7,11 +7,14 @@
  * A login comes from `options.user` (2.8.0) — the AID only says one is needed; a user name and password in the URL
  * still work for old files, but the linter warns (AID-1) because the file would carry the password.
  * The body is read as text; if it is JSON, numbers and booleans are used as-is, and for the {"value": ...} shape the value is extracted.
+ * A property with a value path (`vxp_payloadPath`, 2.13.0) takes one value out of the body instead — `data[0]`, `data.hr1`,
+ * `[-1].data[0]` — so one topic can feed several properties. The collector asks for `<topic>#payload=<path>`
+ * (`readSourceOf`); a path that finds nothing is reported as "no value", never filled in (payload-path.ts).
  */
 import { connect as tlsConnect } from 'node:tls';
 import { Socket } from 'node:net';
-import { fill, tr } from '@aas/core';
-import type { AidInterface, ProtocolReader, ReadResult } from '@aas/collector';
+import { fill, parsePayloadPath, pickPayload, tr } from '@aas/core';
+import { splitPayloadSource, type AidInterface, type ProtocolReader, type ReadResult } from '@aas/collector';
 import { packet, readPublish, takePacket, utf8 } from './mqtt-wire.js';
 
 export interface MqttReaderOptions {
@@ -29,6 +32,22 @@ export function topicOf(href: string): string {
   const absolute = href.match(/^mqtts?:\/\/[^/]+\/(.*)$/i);
   const topic = absolute ? absolute[1]! : href;
   return decodeURIComponent(topic.replace(/^\//, ''));
+}
+
+/**
+ * Body -> value for a value path (2.13.0): the value the path picks, as it is in the body, or why there is none.
+ * Typing it for a property (a number in text for an integer or float tag) is the collector's step (`propertyValue`) —
+ * several properties of different types may ask for the same topic and path.
+ */
+export function pathValue(payload: Buffer, path: string): { value: unknown } | { error: string } {
+  let segments;
+  try {
+    segments = parsePayloadPath(path);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+  const picked = pickPayload(payload.toString('utf8'), segments);
+  return picked.found ? { value: picked.value } : { error: picked.reason };
 }
 
 /** Body -> value */
@@ -92,9 +111,13 @@ export class MqttReader implements ProtocolReader {
     await this.settled;
     return sources.map((source) => {
       if (this.error) return { source, value: undefined, error: this.error };
-      const message = this.latest.get(topicOf(source));
+      const { href, path } = splitPayloadSource(source);
+      const message = this.latest.get(topicOf(href));
       if (!message) return { source, value: undefined, pending: true, quality: tr('아직 받은 메시지 없음') };
-      return { source, value: payloadValue(message.payload), observedAt: message.at, quality: 'Good' };
+      if (path === undefined) return { source, value: payloadValue(message.payload), observedAt: message.at, quality: 'Good' };
+      const picked = pathValue(message.payload, path);
+      if ('error' in picked) return { source, value: undefined, error: picked.error, observedAt: message.at };
+      return { source, value: picked.value, observedAt: message.at, quality: 'Good' };
     });
   }
 

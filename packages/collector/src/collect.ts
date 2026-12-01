@@ -8,6 +8,7 @@
 import { tr } from '@aas/core';
 import type { AidInterface } from './aid.js';
 import { readableProperties } from './aid.js';
+import { propertyValue, readSourceOf } from './payload-source.js';
 import type { ProtocolReader, SampleSink, ValueSample } from './types.js';
 
 export interface CollectOptions {
@@ -64,7 +65,14 @@ export async function collectOnce(
 
   if (readable.length === 0) return { collected: 0, failures: [], skipped };
 
-  const bySource = new Map(readable.map((property) => [property.href!, property]));
+  // The source carries an MQTT value path too (2.13.0), so one topic can feed several properties. Each source is read
+  // once and its result goes to every property that asked for it (before 2.13.0 a second property on the same address
+  // was dropped without a word)
+  const bySource = new Map<string, typeof readable>();
+  for (const property of readable) {
+    const source = readSourceOf(descriptor.protocol, property);
+    bySource.set(source, [...(bySource.get(source) ?? []), property]);
+  }
   const results = await reader.read([...bySource.keys()]);
   // Time of this read — identical for every value (read in one call). Basis for freshness checks (types.ts receivedAt)
   const receivedAt = now();
@@ -73,9 +81,7 @@ export async function collectOnce(
   const failures: CollectReport['failures'] = [];
   const pending: NonNullable<CollectReport['pending']> = [];
 
-  for (const result of results) {
-    const property = bySource.get(result.source);
-    if (!property) continue;
+  for (const result of results) for (const property of bySource.get(result.source) ?? []) {
     if (result.error !== undefined) {
       failures.push({ propertyName: property.name, source: result.source, reason: result.error });
       // Important: kept with its reason and **no value** — the time series then says "could not read at that time"
@@ -112,7 +118,7 @@ export async function collectOnce(
           receivedAt,
           ...(result.quality === undefined ? {} : { quality: result.quality }),
         },
-        result.value,
+        propertyValue(descriptor.protocol, property, result.value),
       ),
     );
   }
