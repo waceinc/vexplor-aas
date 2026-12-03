@@ -37,6 +37,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24733585
     description: "Version 2.13.0"
+  - type: doi
+    value: 10.5281/zenodo.24784664
+    description: "Version 2.14.0"
 keywords:
   - Asset Administration Shell
   - AAS
