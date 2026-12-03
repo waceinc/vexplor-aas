@@ -56,7 +56,7 @@ ALLOW=(
   scripts/ci.sh scripts/lint.mjs scripts/roundtrip.mjs scripts/part2-coverage.mjs
   scripts/make-rule-list.mjs scripts/make-third-party-notices.mjs scripts/set-license.mjs
   scripts/scan-fixture-names.py scripts/check-public-tree.mjs scripts/make-public.sh
-  scripts/aas-test-engines.py scripts/basyx-check.py
+  scripts/aas-test-engines.py scripts/basyx-check.py scripts/external-validators.mjs scripts/external-validators.requirements.txt
   scripts/i18n-scan.mjs scripts/i18n-server-scan.mjs scripts/spacing-scan.mjs scripts/comment-guard.mjs
   scripts/i18n-append.mjs scripts/make-samples.mjs
   scripts/opcua-browse.mjs scripts/plc-simulator.mjs scripts/make-demo-aasx.mjs scripts/make-bundle-demo.mjs

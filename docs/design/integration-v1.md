@@ -691,7 +691,7 @@ export function startIntegrations(options: {
 }): IntegrationBoot;
 ```
 - Called in `createHttpServer` (server.ts) **before** the supervisor is constructed; supervisor gets `onPackageCycle` when enabled; `createApi` gets `integration: boot.runtimeDeps`.
-- Event pruning always runs (even when disabled): hourly, `INTEGRATION_RETENTION_DAYS` (default 30) for events; succeeded deliveries 7 days, dead 30 days. Timers `unref()`.
+- Event pruning always runs (even when disabled): hourly, `INTEGRATION_RETENTION_DAYS` (default 30) for events — `0` keeps every event (no event pruning; deliveries are still pruned); succeeded deliveries 7 days, dead 30 days. Timers `unref()`.
 - Disabled (`INTEGRATIONS` ≠ `on`, or demo): no detector, projector or dispatcher; status says why.
 - Shutdown: `process.once('SIGTERM'|'SIGINT')` handler installed only by the `server.js` entry block → `boot.stop()` (stops loops, waits ≤ 5 s for in-flight sends, closes MQTT publishers with DISCONNECT, flushes `integration-state.json`) then `process.exit(0)`. Library use (`createHttpServer` in tests) never installs signal handlers.
 
@@ -916,7 +916,7 @@ Web tests (`apps/web/test/`): `integrations.test.tsx` (renders tabs for admin, r
 | `INTEGRATIONS` | `off` | `on` starts detector, projector, webhook/MQTT delivery. Ignored (off) in `DEMO_MODE`. Event recording and pull feed work regardless |
 | `AAS_INTEGRATION_ALLOW` | empty | Comma list of CIDR / IP / hostname, each optionally `:port`, allowed as private or plain-http/mqtt targets and to unblock listed ports |
 | `AAS_SECRET_KEY` | — | base64 32-byte master key for sealing webhook secrets / MQTT credentials. Required with `DATABASE_URL`; folder store falls back to `<AAS_DATA_DIR>/secret.key` |
-| `INTEGRATION_RETENTION_DAYS` | `30` | Event log retention (by record time). Succeeded deliveries 7 days, dead 30 days (fixed) |
+| `INTEGRATION_RETENTION_DAYS` | `30` | Event log retention (by record time). `0` = keep every event; empty / negative / not a number = 30. Succeeded deliveries 7 days, dead 30 days (fixed) |
 | `INTEGRATION_TIMEOUT_MS` | `10000` | Webhook total deadline per attempt |
 | `OPCUA_ALLOW_INSECURE` | off | `on` = previous unauthenticated OPC UA behaviour |
 | `OPCUA_PKI_DIR` | `<AAS_DATA_DIR>/opcua-pki` or `./opcua-pki` | OPC UA certificate store |

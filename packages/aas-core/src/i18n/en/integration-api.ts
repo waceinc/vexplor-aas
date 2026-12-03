@@ -7,6 +7,7 @@ export const EN_INTEGRATION_API: Record<string, string> = {
   '웹훅 비밀값을 잠그는 키: {0} — 데이터 폴더 백업에 이 키도 들어갑니다.':
     'Key that seals webhook secrets: {0} — backups of the data folder contain this key too.',
   '연동 기록 정리 실패: {0}': 'Integration log cleanup failed: {0}',
+  '연동 사건 기록을 지우지 않고 모두 보관합니다(INTEGRATION_RETENTION_DAYS=0). 디스크 사용량을 지켜보십시오.': 'Keeping every integration event — nothing is pruned (INTEGRATION_RETENTION_DAYS=0). Watch the disk usage.',
   '{0} — 연동 작업을 정리하고 끕니다.': '{0} — finishing integration work and shutting down.',
   '연동(INTEGRATIONS=on) 켜짐 — 구독한 곳으로 웹훅·MQTT 이벤트를 보냅니다 · GET /integrations/status':
     'Integrations (INTEGRATIONS=on) on — events go to subscribers by webhook / MQTT · GET /integrations/status',

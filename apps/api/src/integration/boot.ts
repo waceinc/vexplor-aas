@@ -5,7 +5,8 @@
  * - `INTEGRATIONS=on` starts the dispatcher, the projector (WP4) and the detector (WP2). Demo mode forces it off —
  *   a public trial server must not open outbound connections.
  * - Pruning runs always, hourly: events older than `INTEGRATION_RETENTION_DAYS` (default 30), succeeded deliveries
- *   after 7 days, dead ones after 30.
+ *   after 7 days, dead ones after 30. `INTEGRATION_RETENTION_DAYS=0` keeps every event (the event log becomes a ledger
+ *   a consumer can replay from the start); deliveries are still pruned.
  * - Signal handling is **not** here: only the `server.js` entry block installs SIGTERM/SIGINT handlers. Library use
  *   (tests creating servers) must never take over the process signals.
  */
@@ -24,6 +25,8 @@ import { opcuaModeFromEnv } from './opcua-env.js';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
+/** Default event retention in days (`INTEGRATION_RETENTION_DAYS`) */
+export const DEFAULT_EVENT_RETENTION_DAYS = 30;
 
 /** WP2's PackageCycle — typed loosely here so the boot compiles before WP2 merges */
 export type PackageCycleHook = (cycle: unknown) => Promise<void>;
@@ -65,6 +68,17 @@ export interface StartIntegrationsOptions {
   opcuaPki?: () => OpcUaPki | undefined;
   /** Whether the OPC UA server actually runs, and its certificate store (server.ts) */
   opcuaStatus?: () => { running: boolean; pki?: string };
+}
+
+/**
+ * `INTEGRATION_RETENTION_DAYS` — days events are kept, or `null` to keep them forever.
+ * `0` means forever (same convention as `COLLECT_RETENTION_DAYS`). Empty, negative or not a number → the default 30:
+ * a typo must never silently switch pruning off, and must never delete more than the default would.
+ */
+export function eventRetentionFromEnv(env: Record<string, string | undefined>): number | null {
+  const raw = env['INTEGRATION_RETENTION_DAYS']?.trim();
+  if (raw !== undefined && raw !== '' && Number(raw) === 0) return null;
+  return positiveNumber(raw, DEFAULT_EVENT_RETENTION_DAYS);
 }
 
 function positiveNumber(value: string | undefined, fallback: number): number {
@@ -144,10 +158,11 @@ export function startIntegrations(options: StartIntegrationsOptions): Integratio
 
   if (supported) {
     const store = options.store as Parameters<typeof ensureInstanceId>[0];
-    const retentionDays = positiveNumber(options.env['INTEGRATION_RETENTION_DAYS'], 30);
+    const retentionDays = eventRetentionFromEnv(options.env);
+    if (retentionDays === null) log(tr('연동 사건 기록을 지우지 않고 모두 보관합니다(INTEGRATION_RETENTION_DAYS=0). 디스크 사용량을 지켜보십시오.'));
     const prune = async (): Promise<void> => {
       const at = now();
-      await store.pruneEvents(new Date(at - retentionDays * DAY_MS).toISOString());
+      if (retentionDays !== null) await store.pruneEvents(new Date(at - retentionDays * DAY_MS).toISOString());
       await store.pruneDeliveries(new Date(at - 7 * DAY_MS).toISOString(), new Date(at - 30 * DAY_MS).toISOString());
     };
     const runPrune = (): void => void prune().catch((error: unknown) => log(fill(tr('연동 기록 정리 실패: {0}'), { 0: String(error) })));

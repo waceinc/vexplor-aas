@@ -1,0 +1,4 @@
+# The two outside validators CI runs (scripts/external-validators.mjs). Pinned — a new release of either can change
+# what passes, so a bump is a change of its own, never a side effect.
+aas-test-engines==1.0.3
+basyx-python-sdk==1.2.1

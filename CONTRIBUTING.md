@@ -12,7 +12,7 @@ Node.js 24 LTS is recommended (22 or later works — at least 24.22.1 or 22.23.4
 npm ci
 npx tsc -b              # build
 npx vitest run          # tests
-bash scripts/ci.sh      # the same 10 steps as CI — run once before you push
+bash scripts/ci.sh      # the same 11 steps as CI — run once before you push (step 11 creates out/venv with the pinned outside validators on first run)
 ```
 
 **Do not run `npx tsc -b` and `npx vitest run` at the same time.** They lock the same files and block each other.
