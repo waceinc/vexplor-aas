@@ -19,4 +19,6 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      # The outside validators (ci.sh step 11) — pinned versions, installed into the venv ci.sh looks for
+      - run: python3 -m venv out/venv && out/venv/bin/pip install --quiet --disable-pip-version-check -r scripts/external-validators.requirements.txt
       - run: bash scripts/ci.sh

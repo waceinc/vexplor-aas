@@ -13,7 +13,9 @@ Golden file measured: only **99** elements read / the same file with AASd-120 fi
 So this does not stop at "opened / did not open" — **it counts elements too.** Silent loss is the trap here.
 
 Usage:
-    out/venv/bin/python scripts/basyx-check.py <file.aasx> [...] [--expect-submodels 7]
+    out/venv/bin/python scripts/basyx-check.py <file.aasx> [...] [--expect-submodels 7] [--expect-elements 164]
+    (--expect-elements: the element count our own model holds — anything basyx reads fewer of was dropped silently.
+     With several files, give it once per file in the same order, comma-separated: --expect-elements 164,133)
     (install: out/venv/bin/pip install basyx-python-sdk==1.2.1)
 
 Exit code: 1 if any file cannot be read.
@@ -35,7 +37,7 @@ def count_elements(collection) -> int:
     return total
 
 
-def check(path: str, expect_submodels: int = None) -> bool:
+def check(path: str, expect_submodels: int = None, expect_elements: int = None) -> bool:
     store = DictObjectStore()
     files = DictSupplementaryFileContainer()
     try:
@@ -67,6 +69,9 @@ def check(path: str, expect_submodels: int = None) -> bool:
         # Silent drop — vanishing without an exception is the more dangerous case
         print(f"   [FAIL] expected {expect_submodels} submodels but got {len(submodels)}. Silently dropped")
         ok = False
+    if expect_elements is not None and elements != expect_elements:
+        print(f"   [FAIL] expected {expect_elements} elements but read {elements}. Silently dropped")
+        ok = False
     return ok
 
 
@@ -77,8 +82,16 @@ if __name__ == '__main__':
         index = args.index('--expect-submodels')
         expect = int(args[index + 1])
         del args[index:index + 2]
+    expect_elements = []
+    if '--expect-elements' in args:
+        index = args.index('--expect-elements')
+        expect_elements = [int(n) for n in args[index + 1].split(',')]
+        del args[index:index + 2]
     if not args:
         print(__doc__)
         sys.exit(2)
-    results = [check(path, expect) for path in args]
+    if expect_elements and len(expect_elements) != len(args):
+        print(f"[FAIL] --expect-elements gave {len(expect_elements)} counts for {len(args)} files")
+        sys.exit(2)
+    results = [check(path, expect, expect_elements[i] if expect_elements else None) for i, path in enumerate(args)]
     sys.exit(0 if all(results) else 1)

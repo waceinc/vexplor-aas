@@ -14,7 +14,7 @@ import { EVENT_TYPES } from '@aas/core';
 import { FolderStore, InMemoryStore, type AasStore } from '@aas/store';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startIntegrations } from '../src/integration/boot.js';
+import { DEFAULT_EVENT_RETENTION_DAYS, eventRetentionFromEnv, startIntegrations } from '../src/integration/boot.js';
 import { hashPassword } from '../src/password.js';
 import { verifySignature } from '../src/integration/signing.js';
 import { sendWebhook } from '../src/integration/webhook.js';
@@ -84,6 +84,39 @@ describe('startIntegrations', () => {
     // The boot prunes asynchronously — wait for the prune itself, not for a guessed amount of time
     await until(async () => (await store.readEvents({ after: 0, limit: 10 })).items.length === 1, 'the boot-time prune');
     expect((await store.readEvents({ after: 0, limit: 10 })).items.map((row) => row.id)).toEqual(['evt_new']);
+  });
+
+  it('INTEGRATION_RETENTION_DAYS=0 keeps every event — the feed stays replayable from the start', async () => {
+    const time = clock();
+    const store = await memoryStore(time.iso);
+    await store.appendEvents([{ id: 'evt_old', type: EVENT_TYPES.equipmentStateChanged, time: time.iso(), data: {} }]);
+    time.advance(400 * 86_400_000);
+    await store.appendEvents([{ id: 'evt_new', type: EVENT_TYPES.equipmentStateChanged, time: time.iso(), data: {} }]);
+    const pruned: string[] = [];
+    const watched = new Proxy(store, {
+      get(target, key, receiver) {
+        if (key === 'pruneEvents') return async (before: string) => { pruned.push(before); };
+        if (key === 'pruneDeliveries') return async (...args: unknown[]) => { pruned.push('deliveries'); return (target.pruneDeliveries as (...a: unknown[]) => unknown).apply(target, args); };
+        const value = Reflect.get(target, key, receiver) as unknown;
+        return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const boot = startIntegrations({ store: watched, env: { INTEGRATION_RETENTION_DAYS: '0' }, demo: false, storeKind: 'memory', now: time.now });
+    closers.push(() => boot.stop());
+    // Wait for the boot-time prune to have run (deliveries are still pruned), then check no event prune was asked for
+    await until(async () => pruned.includes('deliveries'), 'the boot-time prune');
+    expect(pruned).toEqual(['deliveries']);
+    expect((await store.readEvents({ after: 0, limit: 10 })).items.map((row) => row.id)).toEqual(['evt_old', 'evt_new']);
+  });
+
+  it('eventRetentionFromEnv: 0 = forever, junk or negative = the default 30 (a typo never switches pruning off)', () => {
+    expect(eventRetentionFromEnv({ INTEGRATION_RETENTION_DAYS: '0' })).toBeNull();
+    expect(eventRetentionFromEnv({ INTEGRATION_RETENTION_DAYS: ' 0 ' })).toBeNull();
+    expect(eventRetentionFromEnv({ INTEGRATION_RETENTION_DAYS: '90' })).toBe(90);
+    expect(eventRetentionFromEnv({})).toBe(DEFAULT_EVENT_RETENTION_DAYS);
+    expect(eventRetentionFromEnv({ INTEGRATION_RETENTION_DAYS: '' })).toBe(30);
+    expect(eventRetentionFromEnv({ INTEGRATION_RETENTION_DAYS: '-5' })).toBe(30);
+    expect(eventRetentionFromEnv({ INTEGRATION_RETENTION_DAYS: 'forever' })).toBe(30);
   });
 
   it('an invalid AAS_SECRET_KEY stops the start', async () => {

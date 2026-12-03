@@ -89,7 +89,7 @@ Pushing (webhooks, MQTT), state detection and master-data notifications start on
 | `INTEGRATIONS` | `off` | `on` starts state detection, master-data notifications and delivery. Always off in `DEMO_MODE` |
 | `AAS_INTEGRATION_ALLOW` | empty | Comma list of CIDR / IP / host name, each optionally `:port`, allowed as **private** or **plain http / mqtt** targets; a listed port is also unblocked |
 | `AAS_SECRET_KEY` | — | Base64 of 32 random bytes; seals webhook secrets and MQTT passwords. **Required with PostgreSQL** to create subscriptions. The folder store falls back to `<AAS_DATA_DIR>/secret.key` |
-| `INTEGRATION_RETENTION_DAYS` | `30` | Event log retention by record time. Succeeded deliveries are kept 7 days, dead ones 30 |
+| `INTEGRATION_RETENTION_DAYS` | `30` | Event log retention by record time. `0` keeps every event, so a consumer can replay the feed from the start (watch the disk — nothing is pruned). Empty, negative or not a number falls back to 30. Succeeded deliveries are kept 7 days, dead ones 30 |
 | `INTEGRATION_TIMEOUT_MS` | `10000` | Total deadline of one webhook attempt, clamped to 1000–60000. DNS lookups time out after 5 s regardless |
 | `OPCUA_ALLOW_INSECURE` | off | `on` restores the old unauthenticated OPC UA server (chapter 9) |
 | `OPCUA_PKI_DIR` | `<AAS_DATA_DIR>/opcua-pki`, else `./opcua-pki` | OPC UA certificate store |

@@ -420,9 +420,10 @@ The assetKind choices in the asset editor follow the same version: Role appears 
 
 1. **0 errors on screen** — warnings may remain
 2. Check the file you saved with "Download AASX" as follows
-3. Standard validator — `out/venv/bin/python scripts/aas-test-engines.py downloaded-file.aasx` (install: `python3 -m venv out/venv && out/venv/bin/pip install aas-test-engines==1.0.3`).
+3. Standard validator — `out/venv/bin/python scripts/aas-test-engines.py downloaded-file.aasx` (install both validators: `python3 -m venv out/venv && out/venv/bin/pip install -r scripts/external-validators.requirements.txt`).
+   Every change to this repository already runs both validators on the test files in CI (`scripts/ci.sh` step 11) — this step checks **your** file.
    aas-test-engines 1.0.3 checks **V3.0 only** — for this step download the file as V3.0. What this tool writes as V3.1 / V3.2 is checked against those versions' official JSON schemas in this repository's tests; aas-test-engines does not check them yet
-4. If you plan to load it into BaSyx — `out/venv/bin/python scripts/basyx-check.py downloaded-file.aasx --expect-submodels 7`
+4. If you plan to load it into BaSyx — `out/venv/bin/python scripts/basyx-check.py downloaded-file.aasx --expect-submodels 7` — if you know how many submodel elements the file holds, add `--expect-elements <n>` and a silent drop of list children fails the check
 5. **Submit to the KOSMO Validator** — the Validator makes the final acceptance decision
 6. Print the report to PDF and keep it
 
