@@ -33,7 +33,7 @@ export function startupWarnings(state: StartupState): string[] {
   const short = [...state.auth.tokens, ...state.auth.readOnlyTokens].filter((token) => [...token].length < MIN_TOKEN_LENGTH).length;
   if (short > 0) {
     lines.push(
-      fill(tr('API 키 {0}개가 {1}자보다 짧습니다 — 짧은 키는 대입으로 뚫립니다. openssl rand -base64 24 로 만든 값으로 바꾸십시오. 다음 판부터는 짧은 키로 기동하지 않습니다.'), {
+      fill(tr('API 키 {0}개가 {1}자보다 짧습니다 — 짧은 키는 대입으로 뚫립니다. openssl rand -base64 24 로 만든 값으로 바꾸십시오. 다음 버전부터는 짧은 키로 기동하지 않습니다.'), {
         0: short,
         1: MIN_TOKEN_LENGTH,
       }),
@@ -42,7 +42,7 @@ export function startupWarnings(state: StartupState): string[] {
   const code = state.env['AAS_SETUP_CODE']?.trim();
   if (code && [...code].length < MIN_SETUP_CODE_LENGTH) {
     lines.push(
-      fill(tr('AAS_SETUP_CODE 가 {0}자보다 짧습니다 — 짐작하기 쉬운 코드로는 첫 관리자를 남이 먼저 만들 수 있습니다. 비워 두면 서버가 무작위 코드를 만듭니다. 다음 판부터는 짧은 코드로 기동하지 않습니다.'), {
+      fill(tr('AAS_SETUP_CODE 가 {0}자보다 짧습니다 — 짐작하기 쉬운 코드로는 첫 관리자를 남이 먼저 만들 수 있습니다. 비워 두면 서버가 무작위 코드를 만듭니다. 다음 버전부터는 짧은 코드로 기동하지 않습니다.'), {
         0: MIN_SETUP_CODE_LENGTH,
       }),
     );
@@ -50,7 +50,7 @@ export function startupWarnings(state: StartupState): string[] {
   const open = state.auth.tokens.length === 0 && state.auth.readOnlyTokens.length === 0 && state.userCount === 0;
   if (open && !state.protectedBind && !state.demo) {
     lines.push(tr('계정도 API 키도 없이 다른 컴퓨터에 열려 있습니다 — 첫 관리자를 만들기 전까지 같은 망의 누구나 파일을 읽고 고치고 지울 수 있습니다.'));
-    lines.push(tr('화면의 「첫 관리자 만들기」에서 위 [SETUP] 줄의 설치 코드로 관리자 계정을 만드십시오. 다음 판부터는 첫 관리자를 만들기 전까지 파일 요청을 받지 않습니다.'));
+    lines.push(tr('화면의 「첫 관리자 만들기」에서 위 [SETUP] 줄의 설치 코드로 관리자 계정을 만드십시오. 다음 버전부터는 첫 관리자를 만들기 전까지 파일 요청을 받지 않습니다.'));
   }
   return lines;
 }

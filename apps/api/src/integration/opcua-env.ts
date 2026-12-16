@@ -108,7 +108,7 @@ export function opcuaCredentialForChannel(endpoint: string, credential: OpcUaCre
   }
   if (mode === 'None') {
     return {
-      warning: fill(tr('{0} 에 보안 None 채널로 사용자 이름 · 비밀번호를 보냅니다 — 자격 파일 항목에 "minMode": "SignAndEncrypt" 를 적으면 낮은 채널로는 보내지 않습니다. 다음 판부터는 거부합니다.'), { 0: endpoint }),
+      warning: fill(tr('{0} 에 보안 None 채널로 사용자 이름 · 비밀번호를 보냅니다 — 자격 파일 항목에 "minMode": "SignAndEncrypt" 를 적으면 낮은 채널로는 보내지 않습니다. 다음 버전부터는 거부합니다.'), { 0: endpoint }),
     };
   }
   return {};
@@ -118,7 +118,7 @@ export function opcuaCredentialForChannel(endpoint: string, credential: OpcUaCre
 export function mqttCredentialForBroker(base: string, credential: OpcUaCredential): { warning?: string } {
   if (/^mqtt:/i.test(base) && credential.allowPlaintext !== true) {
     return {
-      warning: fill(tr('{0} 에 암호화하지 않은 MQTT 로 비밀번호를 보냅니다 — mqtts:// 를 쓰거나, 꼭 평문이어야 하면 자격 파일 항목에 "allowPlaintext": true 를 적으십시오. 다음 판부터는 거부합니다.'), { 0: base }),
+      warning: fill(tr('{0} 에 암호화하지 않은 MQTT 로 비밀번호를 보냅니다 — mqtts:// 를 쓰거나, 꼭 평문이어야 하면 자격 파일 항목에 "allowPlaintext": true 를 적으십시오. 다음 버전부터는 거부합니다.'), { 0: base }),
     };
   }
   return {};
