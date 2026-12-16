@@ -29,7 +29,9 @@ import { isDocumentRequest, openStatic, resolveStatic } from './static.js';
 import { seedTemplates } from './templates.js';
 import { retentionDaysFromEnv, startRetention } from './retention.js';
 import { corsFromEnv, corsHeaders, isPreflight, type CorsPolicy } from './cors.js';
-import { demoOutboundAllowed, isHttps, OutboundBlockedError, securityHeaders, setupCode, setupCodeRequired } from './security.js';
+import { isHttps, securityHeaders, setupCode, setupCodeRequired } from './security.js';
+import { addressesOf, deviceEgressPolicyFromEnv, guardDevice, vetDevice } from './device-egress.js';
+import { startupWarnings } from './startup-warnings.js';
 import { demoFromEnv, seedDemoUser, startDemoReset } from './demo.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { fill, jsonDepthExceeds, tr } from '@aas/core';
@@ -41,6 +43,9 @@ import {
   opcuaClientTrustsFirstUse,
   opcuaModeFromEnv,
   opcuaPkiDirFromEnv,
+  DeviceSetupError,
+  mqttCredentialForBroker,
+  opcuaCredentialForChannel,
   parseOpcUaCredentials,
   type OpcUaCredential,
 } from './integration/opcua-env.js';
@@ -290,9 +295,17 @@ export function createHttpServer(options: ServerOptions = {}): Server {
   // Several places below check demo mode (OPC UA refusal, download block, signup) — read it up front
   const demo = demoFromEnv(process.env);
   const simulatorPort = Number(process.env['SIMULATOR_PORT'] ?? 14850);
-  /** In demo mode, make no outbound connections except to the virtual PLC (SSRF block — security.ts) */
-  const guardOutbound = (endpoint: string): void => {
-    if (demo && !demoOutboundAllowed(endpoint, simulatorPort)) throw new OutboundBlockedError();
+  /**
+   * Where equipment connections may go (device-egress.ts, 2.15.0) — demo mode: the virtual PLC only; otherwise never
+   * link-local, metadata or multicast, and only `AAS_DEVICE_ALLOW` when it is set. A broken entry stops the start
+   */
+  const devicePolicy = deviceEgressPolicyFromEnv(process.env, { demo: demo !== undefined, simulatorPort });
+  /** Warnings about a password and a weak channel — once per address and process, so periodic collection does not flood the log */
+  const warned = new Set<string>();
+  const warnOnce = (warning: string | undefined): void => {
+    if (warning === undefined || warned.has(warning)) return;
+    warned.add(warning);
+    console.warn('  [WARN] ' + warning);
   };
 
   /** OPC UA user names and passwords (OPCUA_CLIENT_CREDENTIALS), read on first need — a broken file fails that connection */
@@ -308,43 +321,42 @@ export function createHttpServer(options: ServerOptions = {}): Server {
    * In demo mode all three go through guardOutbound — everything except the virtual PLC (OPC UA) is blocked.
    */
   const openReader = async (descriptor: AidInterface): Promise<ProtocolReader> => {
-    if (descriptor.protocol === 'MODBUS') {
-      if (!descriptor.base) throw new Error(tr('EndpointMetadata.base가 없습니다.'));
-      guardOutbound(descriptor.base);
-      return (await fieldbus()).ModbusReader.connect(descriptor, { guard: guardOutbound });
+    if (descriptor.protocol !== 'OPCUA' && descriptor.protocol !== 'MODBUS' && descriptor.protocol !== 'MQTT' && descriptor.protocol !== 'S7' && descriptor.protocol !== 'MC' && descriptor.protocol !== 'XGT') {
+      throw new Error(fill(tr('아직 지원하지 않는 프로토콜입니다: {0}'), { 0: descriptor.protocol }));
     }
+    if (!descriptor.base) throw new Error(tr('EndpointMetadata.base가 없습니다.'));
+    // Every address this interface reaches is judged before any connection (names resolved once); the readers call the
+    // returned guard again right before each connection
+    const guard = await vetDevice(addressesOf(descriptor), devicePolicy);
+    if (descriptor.protocol === 'MODBUS') return (await fieldbus()).ModbusReader.connect(descriptor, { guard });
     if (descriptor.protocol === 'S7' || descriptor.protocol === 'MC' || descriptor.protocol === 'XGT') {
-      // VEXPLOR extension bindings, read only (S7 · MC 2.10.0, XGT 2.11.0) — no login; the guard sees the address before any connection
-      if (!descriptor.base) throw new Error(tr('EndpointMetadata.base가 없습니다.'));
-      guardOutbound(descriptor.base);
+      // VEXPLOR extension bindings, read only (S7 · MC 2.10.0, XGT 2.11.0) — no login
       const bus = await fieldbus();
-      if (descriptor.protocol === 'XGT') return bus.XgtReader.connect(descriptor, { guard: guardOutbound });
-      return descriptor.protocol === 'S7' ? bus.S7Reader.connect(descriptor, { guard: guardOutbound }) : bus.McReader.connect(descriptor, { guard: guardOutbound });
+      if (descriptor.protocol === 'XGT') return bus.XgtReader.connect(descriptor, { guard });
+      return descriptor.protocol === 'S7' ? bus.S7Reader.connect(descriptor, { guard }) : bus.McReader.connect(descriptor, { guard });
     }
     if (descriptor.protocol === 'MQTT') {
       // A login the AID asks for (2.8.0) comes from the installer's file by address, never from the AAS
       const login = descriptor.security?.userIdentityToken === 'UserName';
-      const user = login && descriptor.base ? opcuaCredentials().get(descriptor.base) : undefined;
+      const user = login ? opcuaCredentials().get(descriptor.base) : undefined;
       if (login && !user) {
-        throw new Error(fill(tr('{0} 은(는) 로그인을 요구합니다 — OPCUA_CLIENT_CREDENTIALS 파일에 이 주소의 항목을 넣으십시오.'), { 0: descriptor.base ?? '' }));
+        throw new DeviceSetupError(fill(tr('{0} 은(는) 로그인을 요구합니다 — OPCUA_CLIENT_CREDENTIALS 파일에 이 주소의 항목을 넣으십시오.'), { 0: descriptor.base }));
       }
-      return (await fieldbus()).MqttReader.connect(descriptor, { guard: guardOutbound, ...(user ? { user } : {}) });
+      if (user) warnOnce(mqttCredentialForBroker(descriptor.base, user).warning);
+      return (await fieldbus()).MqttReader.connect(descriptor, { guard, ...(user ? { user: { userName: user.userName, password: user.password } } : {}) });
     }
-    if (descriptor.protocol !== 'OPCUA') {
-      throw new Error(fill(tr('아직 지원하지 않는 프로토콜입니다: {0}'), { 0: descriptor.protocol }));
-    }
-    if (!descriptor.base) throw new Error(tr('EndpointMetadata.base가 없습니다.'));
-    guardOutbound(descriptor.base);
     // Security as the AID states it (AID 1.1); the user name and password from the installer's file, never from the AAS
     const security = descriptor.security;
     const user = security?.userIdentityToken === 'UserName' ? opcuaCredentials().get(descriptor.base) : undefined;
     if (security?.userIdentityToken === 'UserName' && !user) {
-      throw new Error(fill(tr('{0} 은(는) 사용자 이름 로그인을 요구합니다 — OPCUA_CLIENT_CREDENTIALS 파일에 이 주소의 항목을 넣으십시오.'), { 0: descriptor.base }));
+      throw new DeviceSetupError(fill(tr('{0} 은(는) 사용자 이름 로그인을 요구합니다 — OPCUA_CLIENT_CREDENTIALS 파일에 이 주소의 항목을 넣으십시오.'), { 0: descriptor.base }));
     }
+    // The AID decides the channel, the operator's file decides how low its password may go (2.15.0)
+    if (user) warnOnce(opcuaCredentialForChannel(descriptor.base, user, security?.mode ?? 'None').warning);
     return (await opcua()).OpcUaReader.connect({
       endpoint: descriptor.base,
       ...(security?.mode ? { security: { mode: security.mode, ...(security.policy ? { policy: security.policy } : {}) } } : {}),
-      ...(user ? { user } : {}),
+      ...(user ? { user: { userName: user.userName, password: user.password } } : {}),
       pkiDir: opcuaClientPkiDirFromEnv(process.env),
       trustUnknownServer: opcuaClientTrustsFirstUse(process.env),
     });
@@ -576,19 +588,20 @@ export function createHttpServer(options: ServerOptions = {}): Server {
     // Important: browsing must work even with collection off — it is needed **while creating** an AID.
     //    Pass our own server identity along to prevent **the server browsing itself** by accident.
     browseDevice: async (endpoint: string, chosen?: { security: BrowseSecurity }) => {
-      guardOutbound(endpoint);
+      await guardDevice(endpoint, devicePolicy);
       const self = publisher?.status().instanceUri;
       // The security the screen chose (2.8.0) — certificate store and trust as the collector uses them, login from the file
       const security = chosen?.security;
       const user = security?.login ? opcuaCredentials().get(endpoint) : undefined;
       if (security?.login && !user) {
-        throw new Error(fill(tr('{0} 은(는) 사용자 이름 로그인을 요구합니다 — OPCUA_CLIENT_CREDENTIALS 파일에 이 주소의 항목을 넣으십시오.'), { 0: endpoint }));
+        throw new DeviceSetupError(fill(tr('{0} 은(는) 사용자 이름 로그인을 요구합니다 — OPCUA_CLIENT_CREDENTIALS 파일에 이 주소의 항목을 넣으십시오.'), { 0: endpoint }));
       }
+      if (user) warnOnce(opcuaCredentialForChannel(endpoint, user, security?.mode ?? 'None').warning);
       return (await opcua()).browseDevice({
         endpoint,
         ...(self ? { selfUri: self } : {}),
         ...(security && security.mode !== 'None' ? { security: { mode: security.mode, ...(security.policy ? { policy: security.policy } : {}) } } : {}),
-        ...(user ? { user } : {}),
+        ...(user ? { user: { userName: user.userName, password: user.password } } : {}),
         pkiDir: opcuaClientPkiDirFromEnv(process.env),
         trustUnknownServer: opcuaClientTrustsFirstUse(process.env),
       });
@@ -912,6 +925,20 @@ if (process.argv[1]?.endsWith('server.js')) await runInLang(bootLang(process.env
       console.log('     ' + tr('계정이 하나도 없을 때 「첫 관리자 만들기」 화면이 이 값을 묻습니다.'));
       console.log('     ' + tr('계정을 만들고 나면 쓰이지 않습니다. 직접 정하려면 AAS_SETUP_CODE=<값>.'));
     }
+
+    // Weak access settings (2.15.0) — short keys or setup code, or open to the network before the first administrator
+    const weak = startupWarnings({ auth: bootAuth, env: process.env, userCount: bootUserCount, protectedBind: bind.protected, demo: bootDemo !== undefined });
+    if (weak.length > 0) console.log('');
+    for (const line of weak) console.log('  [WARN] ' + line);
+
+    // Where equipment connections may go (2.15.0, device-egress.ts) — said once so a refused address is not a mystery
+    const deviceAllow = process.env['AAS_DEVICE_ALLOW']?.trim();
+    console.log(
+      '  ' +
+        (deviceAllow
+          ? fill(tr('설비 연결 허용(AAS_DEVICE_ALLOW): {0} — 그 밖의 주소에는 연결하지 않습니다'), { 0: deviceAllow })
+          : tr('설비 연결: 링크 로컬 · 클라우드 메타데이터 · 멀티캐스트 주소는 막습니다. 좁히려면 AAS_DEVICE_ALLOW=<CIDR[:포트]>')),
+    );
 
     // Important: it must not be silently open. After deploying in-house, this line is how someone notices
     const configured = bootAuth;

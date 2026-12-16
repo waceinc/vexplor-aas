@@ -85,7 +85,7 @@ Open **http://<server-address>:8080** (or the `APP_PORT` in `.env`). The UI and 
 Set in `.env`: `POSTGRES_PASSWORD` (required) · `AAS_TOKEN` · `AAS_READONLY_TOKEN` · `AAS_SETUP_CODE` (chapter 12) ·
 `APP_PORT` · `COLLECT` · `COLLECT_INTERVAL` · `COLLECT_RETENTION_DAYS` (chapter 8) ·
 `OPCUA_SERVER` · `OPCUA_PORT` · `OPCUA_HOST` (section 8-6) ·
-`AAS_ALLOW_OPEN=1` (several people on the company network without accounts or keys) · `AAS_LANG` (startup log language). Install package details: [install.md](install.md).
+`AAS_DEVICE_ALLOW` (where browsing and collection may connect — [integration.md](integration.md)) · `AAS_ALLOW_OPEN=1` (open without accounts or keys on purpose — not recommended) · `AAS_LANG` (startup log language). Install package details: [install.md](install.md).
 
 Put `AAS_LANG=en` in `.env` (or run `AAS_LANG=en node apps/api/dist/server.js` when starting directly) and the **server startup log**
 is written in English. Leave it empty for Korean. The OS language of the server PC is not used.
@@ -1346,7 +1346,7 @@ curl -H "Authorization: Bearer edit-key" http://server:8080/packages
 |---|---|
 | Is it on? | `curl localhost:8080/health` → `{"auth":"on"}` |
 | Read-only key | View only. Edits give 403 |
-| Neither keys nor accounts | The server opens **only on that PC** by itself (a safety measure). To open it to the company network: `AAS_ALLOW_OPEN=1` |
+| Neither keys nor accounts | Started directly, the server opens **only on that PC** by itself (a safety measure). The Docker setup opens it to the network (`AAS_HOST=0.0.0.0`): until the first administrator exists, the startup log prints a `[WARN]`, `/health` answers `"openToNetwork": true` and the screen shows **Create the first administrator** (2.15.0). The next version refuses file requests there until then |
 
 Keys consist of letters, digits and symbols and are accepted only in the `Authorization: Bearer` header.
 

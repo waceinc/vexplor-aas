@@ -36,7 +36,8 @@ const FORBIDDEN_PATHS = [
 ];
 
 /** File types that must not exist — source documents and design files are usually third-party or business material */
-const FORBIDDEN_EXTENSIONS = new Set(['.pdf', '.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.hwp', '.hwpx', '.ai', '.psd']);
+// Compiled Python (.pyc · .pyo) is code nobody can review in a pull request — the .py source is what ships (2.15.0)
+const FORBIDDEN_EXTENSIONS = new Set(['.pdf', '.docx', '.doc', '.pptx', '.ppt', '.xlsx', '.xls', '.hwp', '.hwpx', '.ai', '.psd', '.pyc', '.pyo']);
 
 /** Text checks — [what it is, regex]. Some patterns are Korean on purpose: they match Korean business terms */
 const FORBIDDEN_TEXT = [

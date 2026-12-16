@@ -1527,4 +1527,9 @@ export const EN_MORE: Record<string, string> = {
   '태그 {0} 값 경로': 'Tag {0} value path',
   'JSON 본문에서 이 태그의 값 — 예: data[0] · data.hr1 · [-1].data[0](묶음의 마지막 건). 비우면 본문 전체(숫자 · 참거짓 · {"value": n})': 'This tag\'s value in the JSON body — e.g. data[0] · data.hr1 · [-1].data[0] (the last record of a batch). Empty: the whole body (a number · true/false · {"value": n})',
   '값 경로(선택)': 'Value path (optional)',
+
+  // Status banner — no accounts on a server open to the network (2.15.0)
+  '아직 계정이 없어 같은 망의 누구나 들어올 수 있습니다.': 'There is no account yet, so anyone on the network can get in.',
+  '첫 관리자를 만들면 그 뒤로는 로그인한 사람만 들어옵니다. 설치 코드는 서버 기동 로그(또는 설치 마지막 화면)에 있습니다.':
+    'Once the first administrator exists, only signed-in people get in. The setup code is in the server startup log (or on the last screen of the installer).',
 };

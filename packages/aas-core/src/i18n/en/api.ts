@@ -322,4 +322,43 @@ export const EN_API: Record<string, string> = {
   '토큰 {0}개에 ASCII 밖 문자가 있습니다 — 영문·숫자·기호로 바꾸기를 권합니다.':
     '{0} token(s) contain non-ASCII characters — letters, digits and symbols are recommended.',
   "저장소가 제때 답하지 않았습니다.": "The store did not answer in time.",
+  // 2.15.0 — equipment connection policy, credential channel floor, startup warnings, 500 text, XML DOCTYPE
+  "XML 에 문서 형식 선언(<!DOCTYPE)이 있습니다 — 엔티티를 정의할 수 있어 읽지 않습니다.":
+    "The XML has a document type declaration (<!DOCTYPE) — it can define entities, so it is not read.",
+  "서버 안에서 예상하지 못한 오류가 났습니다. 요청 번호 {0} 을(를) 관리자에게 알려 주십시오 — 자세한 내용은 서버 로그에 있습니다.":
+    "An unexpected error occurred inside the server. Give the administrator request number {0} — the details are in the server log.",
+  "AAS_DEVICE_ALLOW 항목을 읽지 못했습니다: {0}":
+    "Could not read an AAS_DEVICE_ALLOW entry: {0}",
+  "{0}({1})은(는) IPv6 로 감싼 IPv4 주소라 설비 연결에 쓰지 않습니다.":
+    "{0} ({1}) is an IPv4 address written as IPv6 — not used for equipment connections.",
+  "{0}({1})은(는) 링크 로컬·메타데이터·멀티캐스트 주소라 설비 연결에 쓰지 않습니다.":
+    "{0} ({1}) is a link-local, metadata or multicast address — not used for equipment connections.",
+  "{0}({1})은(는) AAS_DEVICE_ALLOW 에 없는 주소라 연결하지 않습니다.":
+    "{0} ({1}) is not listed in AAS_DEVICE_ALLOW — not connecting.",
+  "{0}은(는) 미리 확인하지 못한 주소라 연결하지 않습니다.":
+    "{0} was not checked in advance — not connecting.",
+  "설비에 연결하지 못했습니다(시간 초과).":
+    "Could not connect to the device (timed out).",
+  "설비에 연결하지 못했습니다(연결 거부).":
+    "Could not connect to the device (refused).",
+  "설비에 연결하지 못했습니다(프로토콜 불일치 — OPC UA 서버가 아니거나 응답을 읽지 못했습니다).":
+    "Could not connect to the device (protocol mismatch — not an OPC UA server, or its answer could not be read).",
+  "{0} 의 비밀번호는 {1} 이상의 보안 채널에서만 보냅니다 — 지금 연결은 {2} 입니다. 연결의 보안 모드를 올리십시오.":
+    "The password for {0} is sent only over {1} or stronger — this connection is {2}. Raise the connection's security mode.",
+  "{0} 에 보안 None 채널로 사용자 이름 · 비밀번호를 보냅니다 — 자격 파일 항목에 \"minMode\": \"SignAndEncrypt\" 를 적으면 낮은 채널로는 보내지 않습니다. 다음 판부터는 거부합니다.":
+    "Sending a user name and password to {0} over a security None channel — add \"minMode\": \"SignAndEncrypt\" to its credentials entry to stop that. A later version refuses it.",
+  "{0} 에 암호화하지 않은 MQTT 로 비밀번호를 보냅니다 — mqtts:// 를 쓰거나, 꼭 평문이어야 하면 자격 파일 항목에 \"allowPlaintext\": true 를 적으십시오. 다음 판부터는 거부합니다.":
+    "Sending a password to {0} over unencrypted MQTT — use mqtts://, or if plain text is really needed add \"allowPlaintext\": true to its credentials entry. A later version refuses it.",
+  "설비 연결 허용(AAS_DEVICE_ALLOW): {0} — 그 밖의 주소에는 연결하지 않습니다":
+    "Equipment connections allowed (AAS_DEVICE_ALLOW): {0} — no other address is connected to",
+  "설비 연결: 링크 로컬 · 클라우드 메타데이터 · 멀티캐스트 주소는 막습니다. 좁히려면 AAS_DEVICE_ALLOW=<CIDR[:포트]>":
+    "Equipment connections: link-local, cloud metadata and multicast addresses are refused. To narrow further: AAS_DEVICE_ALLOW=<CIDR[:port]>",
+  "API 키 {0}개가 {1}자보다 짧습니다 — 짧은 키는 대입으로 뚫립니다. openssl rand -base64 24 로 만든 값으로 바꾸십시오. 다음 판부터는 짧은 키로 기동하지 않습니다.":
+    "{0} API key(s) are shorter than {1} characters — short keys fall to guessing. Replace them with a value from openssl rand -base64 24. A later version will not start with a short key.",
+  "AAS_SETUP_CODE 가 {0}자보다 짧습니다 — 짐작하기 쉬운 코드로는 첫 관리자를 남이 먼저 만들 수 있습니다. 비워 두면 서버가 무작위 코드를 만듭니다. 다음 판부터는 짧은 코드로 기동하지 않습니다.":
+    "AAS_SETUP_CODE is shorter than {0} characters — with a guessable code someone else can create the first administrator first. Leave it empty and the server makes a random one. A later version will not start with a short code.",
+  "계정도 API 키도 없이 다른 컴퓨터에 열려 있습니다 — 첫 관리자를 만들기 전까지 같은 망의 누구나 파일을 읽고 고치고 지울 수 있습니다.":
+    "Open to other computers with no account and no API key — until the first administrator exists anyone on the network can read, change and delete files.",
+  "화면의 「첫 관리자 만들기」에서 위 [SETUP] 줄의 설치 코드로 관리자 계정을 만드십시오. 다음 판부터는 첫 관리자를 만들기 전까지 파일 요청을 받지 않습니다.":
+    "Create the administrator account in the screen (“Create the first administrator”) with the setup code on the [SETUP] line above. A later version refuses file requests until the first administrator exists.",
 };

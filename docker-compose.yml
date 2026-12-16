@@ -47,9 +47,12 @@ services:
       # If empty, anyone can read and delete files. The startup log says so
       AAS_TOKEN: ${AAS_TOKEN:-}
       AAS_READONLY_TOKEN: ${AAS_READONLY_TOKEN:-}
-      # Important: must be 1 to let **several people in the company** use it with no token set.
-      #    If empty, the program only listens inside the container and nobody can get in.
-      #    The install bundle's .env ships with 1 (shared in-house use is the default use case)
+      # Inside the container the app listens on every container interface; which host address reaches it is decided
+      #    by `ports:` below. Without accounts or keys the first administrator is created in the screen with
+      #    AAS_SETUP_CODE (printed in the startup log when empty) — login is on from then on (2.15.0).
+      #    Until then anyone who reaches the port can read and change files: the startup log and /health say so.
+      AAS_HOST: ${AAS_HOST:-0.0.0.0}
+      # Kept for existing .env files that set it; with AAS_HOST above it changes nothing but the startup log line
       AAS_ALLOW_OPEN: ${AAS_ALLOW_OPEN:-}
       # Prevents someone else claiming the first admin — if empty, a random code is printed in the startup log
       AAS_SETUP_CODE: ${AAS_SETUP_CODE:-}
@@ -71,6 +74,8 @@ services:
       COLLECT: ${COLLECT:-off}
       # Automatic collection interval (seconds). Empty = manual ("Collect now") only
       COLLECT_INTERVAL: ${COLLECT_INTERVAL:-}
+      # Where equipment connections may go (CIDR / IP / host, :port optional) — empty = all but link-local, metadata, multicast
+      AAS_DEVICE_ALLOW: ${AAS_DEVICE_ALLOW:-}
       # Retention for collected values (days). 0 = keep forever — deployments default to 180 days so the disk does not fill
       COLLECT_RETENTION_DAYS: ${COLLECT_RETENTION_DAYS:-180}
       # TimescaleDB only — compress values after N days (0 = no), 1-minute/1-hour aggregates (off = none), and how
