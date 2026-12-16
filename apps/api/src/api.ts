@@ -4,6 +4,8 @@
  * Gathered here so that this is the only place that maps store errors (NotFound, Conflict, InvalidContent)
  * to HTTP statuses. Handlers can simply throw domain errors.
  */
+import { randomBytes } from 'node:crypto';
+
 import { DowngradeError, fill, PRODUCT_VERSION, tr } from '@aas/core';
 import {
   FolderStore,
@@ -55,6 +57,17 @@ import { changeContextFor } from './integration/change-context.js';
 
 export type { ApiOptions } from './api-options.js';
 import type { ApiOptions } from './api-options.js';
+
+/**
+ * What /health says about access. `openToNetwork` (2.15.0): no accounts, no API key and a server reachable from other
+ * computers (it asks for the first-administrator setup code) — anyone on the network can read and change everything
+ * until the first administrator exists. Said here so monitoring and the screen can see it.
+ */
+async function healthAuth(store: AasStore, options: ApiOptions): Promise<{ auth: 'on' | 'off'; openToNetwork?: true }> {
+  const off = isOpen(options.auth ?? OPEN_ACCESS) && (await store.countUsers()) === 0;
+  if (!off) return { auth: 'on' };
+  return options.setupCode !== undefined && options.demo === undefined ? { auth: 'off', openToNetwork: true } : { auth: 'off' };
+}
 
 /**
  * The full route table.
@@ -145,7 +158,7 @@ export function buildRoutes(store: AasStore, options: ApiOptions = {}): Route[] 
           // Important: kept public on purpose (red-team D3 review, 2026-10-16). The UI reads `version` before sign-in, the
           //    Docker healthcheck and docs read this route, and whether login is required is public anyway — /auth/me must
           //    say it so the UI knows whether to show the login screen. Hiding it here would hide nothing
-          auth: isOpen(options.auth ?? OPEN_ACCESS) && (await store.countUsers()) === 0 ? 'off' : 'on',
+          ...(await healthAuth(store, options)),
         }),
     },
   ];
@@ -498,6 +511,20 @@ export function toErrorResponse(error: unknown): ApiResponse {
   if (error instanceof Error && error.message.startsWith('base64url')) {
     return errorResponse(400, 'BadRequest', error.message);
   }
-  // Reaching here means something we didn't anticipate. Do not hide the original message — diagnosis comes first in air-gapped operation
-  return errorResponse(500, 'InternalServerError', error instanceof Error ? error.message : String(error));
+  /*
+   * Reaching here means something we didn't anticipate.
+   * Important (2.15.0): the original text goes to the server log, never to the caller — it carried file paths, database
+   *    table and constraint names and library internals. The caller gets a fixed text and a request number that finds the
+   *    log line (diagnosis in air-gapped operation still works: the operator reads the log).
+   */
+  const requestId = randomBytes(6).toString('hex');
+  console.error(`  [ERROR] ${requestId} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+  const failed = errorResponse(
+    500,
+    'InternalServerError',
+    fill(tr('서버 안에서 예상하지 못한 오류가 났습니다. 요청 번호 {0} 을(를) 관리자에게 알려 주십시오 — 자세한 내용은 서버 로그에 있습니다.'), { 0: requestId }),
+  );
+  const body = failed.body as { messages: Record<string, unknown>[] };
+  body.messages[0]!['correlationId'] = requestId;
+  return failed;
 }

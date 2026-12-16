@@ -84,6 +84,8 @@ export function bytes(status: number, data: Uint8Array, contentType: string, fil
 /** IDTA Part 2 Result/Message error body */
 export interface Message {
   code: string;
+  /** Part 2 Message.correlationId — the request number of a 500, which finds the server log line */
+  correlationId?: string;
   messageType: 'Error' | 'Warning' | 'Info';
   text: string;
   timestamp: string;

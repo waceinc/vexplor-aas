@@ -16,3 +16,7 @@ out/
 # 템플릿 폴더 — 파일은 각자 넣는다(IDTA 라이선스). 안내문만 남긴다
 templates/*.aasx
 
+
+# Python byte code — not reviewable, rebuilt on demand
+__pycache__/
+*.pyc

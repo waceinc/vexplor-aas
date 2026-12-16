@@ -6,6 +6,7 @@
  * If any one is missing, Package Explorer still opens it but the Validator rejects it.
  */
 import { XMLParser } from 'fast-xml-parser';
+import { refuseDoctype } from './xml.js';
 
 export const REL_TYPE = {
   origin: 'http://admin-shell.io/aasx/relationships/aasx-origin',
@@ -57,6 +58,7 @@ export function resolveTarget(target: string, ownerDir: string): string {
 
 /** Parses .rels XML. ownerDir is the directory of the part the relationship file describes ('/' or '/aasx') */
 export function parseRelationships(xml: string, ownerDir: string): Relationship[] {
+  refuseDoctype(xml);
   const doc = parser.parse(xml) as Record<string, unknown>;
   const root = doc['Relationships'] as Record<string, unknown> | undefined;
   if (!root) return [];
@@ -102,6 +104,7 @@ export interface ContentTypes {
 }
 
 export function parseContentTypes(xml: string): ContentTypes {
+  refuseDoctype(xml);
   const doc = parser.parse(xml) as Record<string, unknown>;
   const root = doc['Types'] as Record<string, unknown> | undefined;
   const defaults = new Map<string, string>();

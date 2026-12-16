@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+# The job only reads the repository — a token that could write (the default for pushes on some settings) is not handed out
+permissions:
+  contents: read
 jobs:
   build-test:
     runs-on: ubuntu-latest

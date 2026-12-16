@@ -116,7 +116,6 @@ Fill in `.env` like this.
 ```bash
 POSTGRES_PASSWORD=a-long-random-string      # if left empty, it will not start
 APP_PORT=8080
-AAS_ALLOW_OPEN=1
 AAS_PUBLIC_URL=https://aas.example.com
 AAS_LANG=en
 

@@ -16,6 +16,16 @@
 import { XMLParser } from 'fast-xml-parser';
 import { fill, tr, versionFromNamespace, type Environment, type MetamodelVersion } from '@aas/core';
 
+/**
+ * Refuses a document type declaration (2.15.0).
+ * Important: AAS XML has no use for `<!DOCTYPE` — its entities are the only way a file defines text that expands while
+ *    parsing. The parser does not read external entities and caps internal ones, but that guarantee came from library
+ *    defaults; refusing the declaration makes it ours. Standard escapes (`&amp;`, `&#x41;`) need no DOCTYPE and still work.
+ */
+export function refuseDoctype(text: string): void {
+  if (/<!DOCTYPE/i.test(text)) throw new AasxXmlError(tr('XML 에 문서 형식 선언(<!DOCTYPE)이 있습니다 — 엔티티를 정의할 수 있어 읽지 않습니다.'));
+}
+
 /** Parser that preserves document order. Namespace prefixes (aas:) are stripped */
 const parser = new XMLParser({
   preserveOrder: true,
@@ -287,6 +297,7 @@ export function xmlMetamodelVersion(text: string): MetamodelVersion | undefined 
  * Important: this is a **read-only path**. Saving rewrites as JSON (writeAasx).
  */
 export function parseEnvironmentXml(text: string): Environment {
+  refuseDoctype(text);
   let tree: XmlNode[];
   try {
     tree = parser.parse(text) as XmlNode[];

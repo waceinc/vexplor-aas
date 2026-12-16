@@ -68,6 +68,7 @@ import {
   LEGACY_PACKAGE_METAMODEL,
 } from '@aas/store';
 import { decodeIdentifier } from '../base64url.js';
+import { classifyConnectFailure, connectFailureText } from '../device-egress.js';
 import { ApiError, bytes, json, noContent, pagedResponse, type ApiRequest } from '../http.js';
 import { fieldValues, fileOf, MultipartError, parseMultipart } from '../multipart.js';
 import type { Route } from '../router.js';
@@ -1503,12 +1504,18 @@ function baseRoutes(store: AasStore, options: PackageRouteOptions): Route[] {
           if (error instanceof Error && error.name === 'SelfBrowseError') {
             throw new ApiError(409, 'Conflict', error.message);
           }
-          // Failing to connect is not our fault — pass the reason through as is
-          throw new ApiError(
-            502,
-            'BadGateway',
-            error instanceof Error ? error.message : String(error),
-          );
+          // A setting on this server (credentials file) is missing or refuses the channel — the operator acts on it
+          if (error instanceof Error && error.name === 'DeviceSetupError') {
+            throw new ApiError(400, 'BadRequest', error.message);
+          }
+          /*
+           * Important: the device's own error text stays in the server log (2.15.0). Passed through, "connection refused",
+           *    "timed out" and "not OPC UA" told a caller which ports answer on which hosts — a port scanner through this server.
+           *    The caller gets one of three kinds, enough to fix an address or a firewall.
+           */
+          const kind = classifyConnectFailure(error);
+          console.warn(`  [WARN] /opcua/browse ${endpoint}: ${error instanceof Error ? error.message : String(error)}`);
+          throw new ApiError(502, 'BadGateway', connectFailureText(kind));
         }
       },
     },

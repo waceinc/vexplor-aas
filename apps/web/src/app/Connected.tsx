@@ -77,6 +77,8 @@ export function Banners(s: Pick<S, 't' | 'confirmQuit' | 'setConfirmQuit' | 'boo
       sampleLocked={s.sampleLocked}
       signupAllowed={s.auth?.signupAllowed === true}
       onSignup={() => s.setStartAccounts(true)}
+      openToNetwork={s.auth !== undefined && s.auth.setupNeeded && s.auth.setupCodeRequired === true && !s.auth.authRequired && s.auth.demo === undefined}
+      onCreateAdmin={() => s.setStartAccounts(true)}
       onCloseSampleLocked={() => s.setSampleLocked(false)}
       {...(error ? { error } : {})}
       onCloseError={() => setError(undefined)}

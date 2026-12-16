@@ -55,8 +55,8 @@ if [ ! -f .env ]; then
   echo
   echo "        POSTGRES_PASSWORD=   <- 데이터베이스 비밀번호 (아무 문자열)"
   echo
-  echo "    (AAS_TOKEN 은 비워 두면 됩니다 — 사내 누구나 열고 고칠 수 있습니다."
-  echo "     특정 사람만 쓰게 하려면 그때 채우십시오.)"
+  echo "    (AAS_TOKEN 은 비워 두면 됩니다 — 설치가 끝나면 화면에서 첫 관리자 계정을 만들고,"
+  echo "     그 뒤로는 로그인한 사람만 들어옵니다.)"
   echo
   open -e .env 2>/dev/null || true
   read -r -p "엔터를 누르면 닫힙니다."; exit 0
@@ -67,16 +67,28 @@ grep -Eq '^POSTGRES_PASSWORD=.+' .env || {
   open -e .env 2>/dev/null || true
   read -r -p "엔터를 누르면 닫힙니다."; exit 1
 }
-# An access token is **optional**. The default use case is in-house, where anyone may open and edit.
-# But the program has a safeguard: "without a token, listen on this computer only",
-# so several people using it without a token need AAS_ALLOW_OPEN=1. Add it if missing.
-grep -Eq '^AAS_ALLOW_OPEN=' .env || printf '\n# 토큰 없이 사내에서 함께 쓰기\nAAS_ALLOW_OPEN=1\n' >> .env
+# Important (2.15.0): the installer no longer adds AAS_ALLOW_OPEN=1. The server in the container is reachable from the
+#    company network, and the first administrator — created in the screen with the setup code below — turns login on.
+#    Before 2.15.0 the installer opened it to everyone with no account at all. An existing .env is left as it is.
+# The setup code keeps someone else on the network from creating the first administrator first (12 random characters)
+if ! grep -Eq '^AAS_SETUP_CODE=.+' .env; then
+  SETUP_CODE="$(LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 12)"
+  if grep -Eq '^AAS_SETUP_CODE=' .env; then
+    sed -i '' "s|^AAS_SETUP_CODE=.*|AAS_SETUP_CODE=$SETUP_CODE|" .env
+  else
+    printf '\n# 첫 관리자 설치 코드\nAAS_SETUP_CODE=%s\n' "$SETUP_CODE" >> .env
+  fi
+fi
+SETUP_CODE="$(grep -E '^AAS_SETUP_CODE=' .env | head -1 | cut -d= -f2-)"
 
 if grep -Eq '^AAS_TOKEN=.+' .env; then
   echo "[i] 접속 토큰이 설정돼 있습니다 — 토큰을 가진 사람만 들어옵니다."
+elif grep -Eq '^AAS_ALLOW_OPEN=1' .env; then
+  echo "[i] 이 .env 에는 AAS_ALLOW_OPEN=1 이 있습니다 — 첫 관리자를 만들기 전까지 사내 누구나 열고 고칠 수 있습니다."
+  echo "    설치가 끝나면 화면에서 「첫 관리자 만들기」로 계정을 만드십시오."
 else
-  echo "[i] 접속 토큰 없이 설치합니다 — 사내 누구나 열고 고칠 수 있습니다."
-  echo "    나중에 잠그려면 .env 의 AAS_TOKEN= 에 값을 넣고 실행.command 를 다시 누르십시오."
+  echo "[i] 설치가 끝나면 화면에서 「첫 관리자 만들기」로 관리자 계정을 만드십시오."
+  echo "    계정을 만들기 전까지는 같은 망의 누구나 들어올 수 있으니 바로 만드십시오."
 fi
 
 echo
@@ -103,6 +115,8 @@ echo "================================================"
 echo
 echo "  이 맥에서:       http://localhost:${PORT}"
 echo "  다른 컴퓨터에서: http://${IP}:${PORT}"
+echo
+echo "  첫 관리자:       화면의 「첫 관리자 만들기」에서 설치 코드 ${SETUP_CODE} 를 넣으십시오"
 echo
 echo "  중지:  docker compose down      (자료는 남습니다)"
 echo "  실행:  docker compose up -d"

@@ -37,8 +37,8 @@ The script file names are in Korean: `설치` = install, `실행` = start, `중�
 On a Linux server, use a terminal:
 
 ```bash
-tar xzf VEXPLOR-AAS-Studio-2.14.0-windows.tar.gz
-cd VEXPLOR-AAS-Studio-2.14.0-windows
+tar xzf VEXPLOR-AAS-Studio-2.15.0-windows.tar.gz
+cd VEXPLOR-AAS-Studio-2.15.0-windows
 cp .env.example .env      # 1. create the settings file
 # open .env and fill in POSTGRES_PASSWORD  <- 2.
 docker load -i images.tar.gz && docker compose up -d   # 3.
@@ -52,14 +52,19 @@ When it is done, open `http://<server-address>:8080`.
 POSTGRES_PASSWORD=a-long-random-string     # if left empty, it will not start
 ```
 
-Access control is **optional**. The default is **not locked** —
-the typical use of this tool is that anyone inside the company may open and edit.
+The Docker setup listens on the company network. Until the first administrator exists, **anyone who can reach the
+address can read, change and delete** — so create the first administrator right after installing (next section).
+From 2.15.0 the installer no longer adds `AAS_ALLOW_OPEN=1`; it writes a random `AAS_SETUP_CODE` instead and shows it
+on its last screen. While there is no account and no key, the startup log prints a `[WARN]`, `/health` answers
+`"openToNetwork": true` and the screen shows a banner with **Create the first administrator**.
+**The next version refuses file requests on such a server until the first administrator exists.**
 
 ```bash
-AAS_ALLOW_OPEN=1                      # open to the company network without a token (the installer adds this)
 AAS_TOKEN=                            # API key for machines. Empty = anyone / set = only holders of that key
 AAS_READONLY_TOKEN=                   # read-only key (optional)
-AAS_SETUP_CODE=                       # prevents someone else from claiming the first administrator. If empty, a random code is printed in the startup log
+AAS_SETUP_CODE=                       # prevents someone else from claiming the first administrator. The installer fills it in; if empty, a random code is printed in the startup log. At least 12 characters
+AAS_ALLOW_OPEN=                       # 1 = open without a token or account on purpose (not recommended)
+AAS_DEVICE_ALLOW=                     # where browsing and collection may connect (CIDR[:port], comma separated). Empty = any address except link-local, cloud metadata and multicast
 AAS_LANG=                             # language of the startup log. en = English, empty = Korean
 ```
 
@@ -69,7 +74,7 @@ Once it is running, open it in a browser and click **Settings → Create the fir
 There are three roles — administrator, editor and viewer — and **the change history records who changed what.**
 See [usage §12](usage.md) for details.
 
-On a server that is reachable from other computers, creating the first administrator asks for a **setup code**. Find it in the startup log:
+On a server that is reachable from other computers, creating the first administrator asks for a **setup code**. The installer shows it on its last screen and keeps it in `.env`; it is also in the startup log:
 
 ```bash
 docker compose logs app | grep "setup code"
@@ -87,17 +92,19 @@ cookies travel as they are. See "Exposing it to the internet" below and usage §
 ### Read this only if you want to lock it
 
 Put a value in `AAS_TOKEN` and restart; from then on only people with the token get in.
-Use **20 or more** letters, digits and symbols — HTTP headers are meant to be ASCII, so avoid non-ASCII characters.
+Use **20 or more** letters, digits and symbols (`openssl rand -base64 24`) — HTTP headers are meant to be ASCII, so avoid non-ASCII characters.
+From 2.15.0 a shorter key prints a `[WARN]` at startup; the next version will not start with one.
 
-**Warning:** **if there is no token and no `AAS_ALLOW_OPEN=1`**, the program falls back to a safety mode
-and listens on that computer only (`127.0.0.1`). If you started it with Docker, **nobody can connect.**
-The installer adds `AAS_ALLOW_OPEN=1` automatically, so you normally do not need to think about this.
+**Note:** run directly (not with Docker), **with no token, no `AAS_HOST` and no `AAS_ALLOW_OPEN=1`**, the program
+falls back to a safety mode and listens on that computer only (`127.0.0.1`). The Docker setup sets
+`AAS_HOST=0.0.0.0` so the container is reachable; keep the first administrator step above.
 
 The startup log states the current mode in one line — check it once.
 
 | Log line (`AAS_LANG=en`) | Meaning |
 |---|---|
-| `Opened without a token (AAS_ALLOW_OPEN=1)` | Anyone in the company can use it (installer default) |
+| `Open to the network with authentication off` | No API key. With no account yet, also `[WARN] Open to other computers with no account and no API key` — create the first administrator (installer default until then) |
+| `Opened without a token (AAS_ALLOW_OPEN=1)` | Opened on purpose without a token |
 | `Authentication on — n full token(s)` | Only token holders |
 | `Protected mode` | This computer only — it cannot be opened from elsewhere |
 | `First administrator setup code: …` | The value asked for when the first account is created. Not used once an account exists |
@@ -161,7 +168,7 @@ docker compose down -v         # deletes the data too — cannot be undone
 docker compose exec db psql -U aas -d aas   # connect to the database directly
 ```
 
-**Health check**: `curl http://localhost:8080/health` → `{"status":"ok","version":"2.14.0","auth":"on"}`
+**Health check**: `curl http://localhost:8080/health` → `{"status":"ok","version":"2.15.0","auth":"on"}`
 
 ## Data backup — do it
 
@@ -186,12 +193,12 @@ docker volume ls | grep pgdata
 #   local     vexplor-aas-studio-110-windows_pgdata
 
 # 2. stop the old version
-cd VEXPLOR-AAS-Studio-2.14.0-windows && docker compose down && cd ..
+cd VEXPLOR-AAS-Studio-2.15.0-windows && docker compose down && cd ..
 
 # 3. extract the new version and bring the settings over
 tar xzf VEXPLOR-AAS-Studio-1.2.0-windows.tar.gz
 cd VEXPLOR-AAS-Studio-1.2.0-windows
-cp ../VEXPLOR-AAS-Studio-2.14.0-windows/.env .
+cp ../VEXPLOR-AAS-Studio-2.15.0-windows/.env .
 grep -q '^COMPOSE_PROJECT_NAME=' .env || echo 'COMPOSE_PROJECT_NAME=vexplor-aas-studio-110-windows' >> .env   # the name from step 1
 
 # 4. start it
@@ -270,6 +277,6 @@ Running a public demo server: [deployment.md](deployment.md). The list of valida
 
 | | |
 |---|---|
-| Version | `v2.14.0` at the top left of the screen, or `/health` |
+| Version | `v2.15.0` at the top left of the screen, or `/health` |
 | Startup log | `docker compose logs app | tail -50` |
 | Symptom | Which screen, what you clicked, and what appeared |
